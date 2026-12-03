@@ -42,7 +42,7 @@ for (const id of PRESTIGE_MAT_IDS) {
 }
 check(PLAYMATS.length === 43, `43 mats offered (got ${PLAYMATS.length})`);
 // theme mats: original designs in the layout of the 2009–2010 promo mats. Each prints a title and trim, uses
-// artwork of cards in the pool, and a versus mat shows two monsters in their own halves with a VS band over the seam
+// artwork of cards in the pool, and a pair mat shows two monsters side by side, each in its own half, with a clean seam and no VS badge
 check(THEME_MAT_IDS.length === 9, `9 theme mats (got ${THEME_MAT_IDS.length})`);
 for (const id of THEME_MAT_IDS) {
   const m = playmatById(id);
@@ -58,9 +58,10 @@ for (const id of THEME_MAT_IDS) {
   check(!(PRESTIGE_MAT_IDS as readonly string[]).includes(id), `${id}: not locked`);
 }
 const versus = THEME_MAT_IDS.map(playmatById).filter((m) => m.art2);
-check(versus.length === 4, `4 versus mats (got ${versus.length})`);
+check(versus.length === 4, `4 pair mats (got ${versus.length})`);
 for (const m of versus) check(m.art2 !== m.art, `${m.id}: two different monsters`);
-for (const m of versus) check([...m.css.matchAll(/data:image\/svg\+xml;utf8,([^"]*)"\)/g)].some((x) => decodeURIComponent(x[1]).includes('>VS</text>')), `${m.id}: VS badge`);
+for (const m of versus) check(![...m.css.matchAll(/data:image\/svg\+xml;utf8,([^"]*)"\)/g)].some((x) => decodeURIComponent(x[1]).includes('>VS</text>')), `${m.id}: no VS badge`);
+for (const m of versus) check(m.css.includes('calc(50% - 1px)'), `${m.id}: thin seam at the middle`);
 // withdrawn everyday surfaces still load, as the closest plain mat
 for (const id of ['neo-purple', 'mouse-pad', 'notebook-graph', 'cafeteria-table', 'shop-counter', 'oak-library-table']) check(!playmatById(id).art && playmatById(id).id !== id, `legacy ${id}: a plain mat`);
 const tableMats = PLAYMATS.filter((m) => m.opponentSkips).map((m) => m.id);

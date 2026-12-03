@@ -3,7 +3,7 @@
 // and most players' own mats looked). Nothing here is drawn: surfaces are material textures, and every picture is
 // the card's official artwork (YGOPRODeck, the same source as the card images; see ../cards/officialArt.ts).
 // Theme mats follow the layouts of the official promo mats of the day: one hero artwork with a printed title, or
-// two monsters facing off across a printed "VS" split. They are original designs (no real product's logo or name).
+// two monsters side by side, each filling its own half. They are original designs (no real product's logo or name).
 // When the artwork can't load (offline before it was ever cached, or official images turned off) an art mat
 // shows as plain neoprene in its base colour, with its event print and stitched edge.
 import { cachedOfficialImage, getOfficialImage, officialArtEnabled } from '../cards/officialArt';
@@ -25,7 +25,7 @@ export interface Playmat {
   printedZones?: boolean;
   /** Card whose official artwork is printed on the mat. */
   art?: string;
-  /** A theme mat's second card (the right-hand monster of a versus mat). */
+  /** A theme mat's second card (the right-hand monster of a pair mat). */
   art2?: string;
   /** Colour of the stitched edge. */
   edge?: string;
@@ -87,14 +87,14 @@ interface Def {
 }
 
 interface Theme {
-  layout: 'panel' | 'versus';
-  /** Right-hand card of a versus mat. */
+  layout: 'panel' | 'pair';
+  /** Right-hand card of a pair mat. */
   art2?: string;
   /** Title printed on the mat. */
   title: string;
   /** Small line under the title. */
   tagline: string;
-  /** Title / trim colour, and the colour field the artwork fades into (the right side of a versus mat). */
+  /** Title / trim colour, and the colour field the artwork fades into (the right side of a pair mat). */
   ink: string;
   field: string;
   field2?: string;
@@ -229,7 +229,7 @@ export const ART_MAT_CARDS = [
 
 // ---------------------------------------------------------------- theme mats
 // Like the promo mats of 2009–2010: a hero monster's artwork filling one side with the title printed on a colour
-// field (panel), or two monsters facing off on either half with a printed VS band hiding the seam (versus). Each
+// field (panel), or two monsters side by side, each filling its own half and meeting at a thin seam (pair). Each
 // artwork is a whole, untouched picture in its own area, never blended into another.
 
 function themeDef(id: string, name: string, description: string, art: string, t: Theme, extra: Partial<Def> = {}): Def {
@@ -258,8 +258,8 @@ const mix = (hex: string) => {
 };
 
 const THEMES: Def[] = [
-  themeDef('theme-light-vs-dark', 'Light vs. Dark', 'Judgment Dragon and Dark Armed Dragon face off across a VS band.', 'Judgment Dragon', {
-    layout: 'versus',
+  themeDef('theme-light-vs-dark', 'Light vs. Dark', 'Judgment Dragon and Dark Armed Dragon side by side.', 'Judgment Dragon', {
+    layout: 'pair',
     art2: 'Dark Armed Dragon',
     title: 'LIGHT VS. DARK',
     tagline: 'TWILIGHT · 2010',
@@ -267,8 +267,8 @@ const THEMES: Def[] = [
     field: '#2a2008',
     field2: '#1c0d2e',
   }),
-  themeDef('theme-warriors-vs-spellcasters', 'Warriors vs. Spellcasters', 'Elemental Hero Stratos against Dark Magician.', 'Elemental Hero Stratos', {
-    layout: 'versus',
+  themeDef('theme-warriors-vs-spellcasters', 'Warriors vs. Spellcasters', 'Elemental Hero Stratos and Dark Magician side by side.', 'Elemental Hero Stratos', {
+    layout: 'pair',
     art2: 'Dark Magician',
     title: 'WARRIORS VS. SPELLCASTERS',
     tagline: 'TYPE CLASH',
@@ -276,8 +276,8 @@ const THEMES: Def[] = [
     field: '#0d2347',
     field2: '#2a0f3d',
   }),
-  themeDef('theme-blackwings-vs-gladiators', 'Blackwings vs. Gladiators', 'Blackwing Armor Master meets Gladiator Beast Gyzarus.', 'Blackwing Armor Master', {
-    layout: 'versus',
+  themeDef('theme-blackwings-vs-gladiators', 'Blackwings vs. Gladiators', 'Blackwing Armor Master and Gladiator Beast Gyzarus side by side.', 'Blackwing Armor Master', {
+    layout: 'pair',
     art2: 'Gladiator Beast Gyzarus',
     title: 'BLACKWINGS VS. GLADIATORS',
     tagline: 'CLASH OF THE FORMAT',
@@ -286,7 +286,7 @@ const THEMES: Def[] = [
     field2: '#3a120a',
   }),
   themeDef('theme-monarchs', 'Rulers of the Field', 'Caius and Raiza: the Monarchs on purple, gold title.', 'Caius the Shadow Monarch', {
-    layout: 'versus',
+    layout: 'pair',
     art2: 'Raiza the Storm Monarch',
     title: 'RULERS OF THE FIELD',
     tagline: 'TRIBUTE SUMMON',
@@ -476,15 +476,15 @@ function artUrl(card: string | undefined): string | undefined {
   return cachedOfficialImage(card)?.art;
 }
 
-/** A theme mat's printed design: title, tagline, trim, and (versus) the VS band over the seam. */
+/** A theme mat's printed design: title, tagline, trim, and (pair) the seam between the two artworks. */
 function themeLayers(d: Def, t: Theme): string[] {
   const out: string[] = [];
   const esc = (x: string) => x.replace(/&/g, '&amp;').replace(/</g, '&lt;');
   // sized for the widest fallback face (Arial Black) where Impact isn't installed, so a long title is never clipped
   const titleW = Math.max(400, t.title.length * 44);
   // title block: wordmark with a dark outline so it reads over the art, and the tagline under a thin rule
-  // versus mats centre the title over the band; panels set it on the colour field to the right
-  const mid = t.layout === 'versus';
+  // pair mats centre the title across the seam; panels set it on the colour field to the right
+  const mid = t.layout === 'pair';
   const tx = mid ? titleW / 2 : titleW - 4;
   const anchor = mid ? 'middle' : 'end';
   const ruleW = Math.min(titleW - 8, t.tagline.length * 13 + 40) - 4;
@@ -498,14 +498,9 @@ function themeLayers(d: Def, t: Theme): string[] {
   out.push(
     `${svgUri(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 500" preserveAspectRatio="none"><g fill="none" stroke="${t.ink}" vector-effect="non-scaling-stroke"><rect x="14" y="14" width="972" height="472" stroke-opacity=".55" stroke-width="2" vector-effect="non-scaling-stroke"/><rect x="22" y="22" width="956" height="456" stroke-opacity=".25" stroke-width="1" vector-effect="non-scaling-stroke"/></g></svg>`)} center / 100% 100% no-repeat`,
   );
-  if (t.layout === 'versus') {
-    // the VS badge, then the slanted band that hides where the two artworks meet
-    out.push(
-      `${svgUri(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120"><circle cx="60" cy="60" r="50" fill="#0b0b0e" stroke="${t.ink}" stroke-width="5"/><text x="60" y="78" text-anchor="middle" font-family="Impact, 'Arial Black', sans-serif" font-style="italic" font-size="52" fill="${t.ink}">VS</text></svg>`)} center / auto 26% no-repeat`,
-    );
-    out.push(
-      `${svgUri(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 500" preserveAspectRatio="none"><polygon points="455,0 545,0 525,500 435,500" fill="#08080b" fill-opacity=".92"/><polygon points="447,0 455,0 435,500 427,500" fill="${t.ink}" fill-opacity=".85"/><polygon points="545,0 553,0 533,500 525,500" fill="${t.ink}" fill-opacity=".85"/></svg>`)} center / 100% 100% no-repeat`,
-    );
+  if (t.layout === 'pair') {
+    // the two artworks meet at a straight, thin printed seam
+    out.push(`linear-gradient(90deg, transparent calc(50% - 1px), ${t.ink} calc(50% - 1px), ${t.ink} calc(50% + 1px), transparent calc(50% + 1px)) center top / 100% 80% no-repeat`); // stops above the title
   } else {
     // the hero artwork on the left fades into the colour field that carries the title
     out.push(`linear-gradient(90deg, rgba(0,0,0,0) 0%, rgba(0,0,0,0) 38%, ${d.base} 60%, ${d.base} 100%)`);
@@ -536,9 +531,9 @@ function themeCss(d: Def, t: Theme): string {
   layers.push(LIGHT);
   layers.push(...themeLayers(d, t));
   const a = artUrl(d.art);
-  const b = t.layout === 'versus' ? artUrl(t.art2) : undefined;
+  const b = t.layout === 'pair' ? artUrl(t.art2) : undefined;
   if (a || b) layers.push(ART_SCRIM);
-  if (t.layout === 'versus') {
+  if (t.layout === 'pair') {
     // each monster fills its own half, full width of the half, cropped at the bottom rather than squeezed
     if (a) layers.push(`url("${a}") left ${ART_FOCUS.split(' ')[1]} / 50% auto no-repeat`);
     if (b) layers.push(`url("${b}") right ${ART_FOCUS.split(' ')[1]} / 50% auto no-repeat`);
