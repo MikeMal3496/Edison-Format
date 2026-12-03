@@ -33,9 +33,9 @@ and works offline.
   to Turbo Pack: Booster Three, including Hidden Arsenal and the Gold Series), the 4 Structure
   Decks (Zombie World, Spellcaster's Command, Warriors' Strike, Machina Mayhem), plus the Edison
   Forbidden & Limited list.
-- **55 premade decks with Side Decks**: the format's archetypes (Quickdraw Plant, Lightsworn,
+- **124 premade decks with Side Decks**: the format's archetypes (Quickdraw Plant, Lightsworn,
   Blackwings, Zombies, X-Sabers, Gladiator Beasts, Frog Monarchs, Tele-DAD, Hero Beat, Six
-  Samurai, Machina Gadgets, Gravekeeper's and many more) and 31 real tournament decklists from
+  Samurai, Machina Gadgets, Gravekeeper's and many more) and 100 real tournament decklists from
   SJC Edison and the Edison community.
 - **AI opponents**: easy, normal and hard. Normal and Hard look ahead (`src/ai/planner.ts`): before a Main
   Phase play or a response they try their best few options in copies of the duel, play on through the next turn,
