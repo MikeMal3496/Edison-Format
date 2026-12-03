@@ -18,6 +18,39 @@ import { cardValue, pendingHits } from '../cards/helpers';
 export type Difficulty = 'easy' | 'normal' | 'hard';
 
 /**
+ * How a duelist at each level plays, modelled on real players rather than on random noise. A beginner does not pick
+ * plays at random: they make the same few mistakes again and again (they forget a "you can" trigger, miss a response
+ * window, fire a Trap at the first monster that shows up, forget which monster they saw before it was Set, and swing
+ * with their best monster first into a full backrow). A strong player does the opposite: they remember every card
+ * the opponent revealed, and attack with their least valuable monster first to draw out Mirror Force, Sakuretsu Armor
+ * or Dimensional Prison before the important monster attacks.
+ */
+export interface SkillProfile {
+  /** Scoring wobble (scaled by the size of the score): small slips in judgement, not random plays. */
+  noise: number;
+  /** Chance to miss a response window (does not notice the moment to chain). */
+  missResponse: number;
+  /** Chance to forget an optional "you can" trigger it would have used. */
+  forgetTrigger: number;
+  /** Remembers monsters it saw face up before they were Set, and cards the opponent added to the hand openly. */
+  memory: boolean;
+  /** Into Set Spells/Traps, attacks with its least valuable monster first (bait the Trap). */
+  baitAttacks: boolean;
+  /** Is a little less eager to attack into Set Spells/Traps. */
+  respectsBackrow: boolean;
+  /** Chance to fire a removal Trap at the first legal moment even when a patient player would wait for a better one. */
+  trapHappy: number;
+  /** Lowest score at which it chains a response. */
+  responseThreshold: number;
+}
+
+export const PROFILES: Record<Difficulty, SkillProfile> = {
+  easy: { noise: 2, missResponse: 0.3, forgetTrigger: 0.15, memory: false, baitAttacks: false, respectsBackrow: false, trapHappy: 0.5, responseThreshold: 30 },
+  normal: { noise: 1, missResponse: 0.05, forgetTrigger: 0.03, memory: true, baitAttacks: true, respectsBackrow: true, trapHappy: 0, responseThreshold: 30 },
+  hard: { noise: 0.3, missResponse: 0, forgetTrigger: 0, memory: true, baitAttacks: true, respectsBackrow: true, trapHappy: 0, responseThreshold: 28 },
+};
+
+/**
  * Test hook: card AI hints that throw are skipped silently in play (the AI just scores them 0);
  * the fuzz sets this to report them as card-script bugs.
  */
@@ -34,15 +67,23 @@ export class AIController implements PlayerController {
   private usage = new Map<string, number>();
   private usageTurn = -1;
   private attackPlan = new Map<number, CardInstance | null>();
-  /** Face-down monsters the AI has seen face-up before (uid -> moveId when seen). */
+  /** Opponent's cards the AI has seen (uid -> moveId when seen): monsters face up before they were Set, and cards added
+   *  to the hand openly (searched, or taken from the GY). The memory lasts until the card moves. */
   private seen = new Map<number, number>();
+  /** Set when the last chooseResponse call missed the window (the look-ahead AI keeps the miss). */
+  protected missedLast = false;
+  readonly profile: SkillProfile;
 
-  /** Remember the identity of opponent monsters that were face-up (until they move). */
+  /** Remember what the opponent showed: face-up monsters (until they move) and revealed cards in their hand. */
   protected observe(game: Game, p: PlayerId) {
-    for (const m of game.monsters(game.opp(p))) if (m.faceUp) this.seen.set(m.uid, m.moveId);
+    if (!this.profile.memory) return;
+    const o = game.opp(p);
+    for (const m of game.monsters(o)) if (m.faceUp) this.seen.set(m.uid, m.moveId);
+    for (const c of game.players[o].hand) if (c.revealedUntil >= game.turn) this.seen.set(c.uid, c.moveId);
   }
-  protected knows(c: CardInstance) {
-    return this.seen.get(c.uid) === c.moveId;
+  /** Does the AI know what this hidden card is (it saw it, and the card has not moved since)? */
+  knows(c: CardInstance) {
+    return this.profile.memory && this.seen.get(c.uid) === c.moveId;
   }
 
   constructor(
@@ -50,6 +91,7 @@ export class AIController implements PlayerController {
     seed = Math.floor(Math.random() * 1e9),
   ) {
     this.rng = new Rng(seed);
+    this.profile = PROFILES[difficulty];
   }
 
   // ------------------------------------------------------------ helpers
@@ -75,8 +117,7 @@ export class AIController implements PlayerController {
   }
 
   private noise(amount: number) {
-    const k = this.difficulty === 'easy' ? 3 : this.difficulty === 'normal' ? 1 : 0.3;
-    return (this.rng.next() - 0.5) * amount * k;
+    return (this.rng.next() - 0.5) * amount * this.profile.noise;
   }
 
   private bestOppAtk(game: Game, p: PlayerId) {
@@ -274,11 +315,25 @@ export class AIController implements PlayerController {
         const plan = this.planAttack(game, p, a.card);
         if (!plan) return -1;
         this.attackPlan.set(a.card.uid, plan.target);
-        return plan.score;
+        return this.baitOrder(game, p, a.card, plan.score);
       }
     }
     void opp;
     return 0;
+  }
+
+  /**
+   * Attack order into a Set backrow: a real player swings first with the monster they can most afford to lose, so a
+   * Mirror Force / Sakuretsu Armor / Dimensional Prison hits that one and the important monster attacks after. The
+   * score stays well above passing (main2 = 2), so this only reorders the attacks.
+   */
+  protected baitOrder(game: Game, p: PlayerId, attacker: CardInstance, score: number): number {
+    if (!this.profile.baitAttacks) return score;
+    const o = game.opp(p);
+    if (!game.spellTraps(o).some((c) => !c.faceUp)) return score;
+    const others = game.monsters(p).filter((m) => m !== attacker && game.canAttack(m));
+    if (!others.length) return score;
+    return 20 + score * 0.25 + (5000 - Math.min(5000, cardValue(game, attacker))) / 100;
   }
 
   private scoreSetST(game: Game, p: PlayerId, c: CardInstance): number {
@@ -486,8 +541,8 @@ export class AIController implements PlayerController {
       }
     }
     if (best && (best as { score: number }).score > 0) {
-      // with many set cards behind, slightly less eager
-      const sets = game.spellTraps(opp).filter((c) => !c.faceUp).length;
+      // with many set cards behind, slightly less eager (a beginner does not think about them)
+      const sets = this.profile.respectsBackrow ? game.spellTraps(opp).filter((c) => !c.faceUp).length : 0;
       (best as { score: number }).score -= sets * 2;
       return best;
     }
@@ -517,34 +572,50 @@ export class AIController implements PlayerController {
   // ------------------------------------------------------------ responses
   async chooseResponse(game: Game, p: PlayerId, req: ResponseRequest): Promise<Activation | null> {
     this.observe(game, p);
-    if (this.difficulty === 'easy' && this.rng.next() < 0.35) return null;
+    this.missedLast = false;
     const window = req.kind;
     let best: Activation | null = null;
     let bestScore = 0;
     for (const o of req.options) {
       // don't use speed-1-ish normal spells here (engine already prevents) and avoid wasting
-      const s = this.effectScore(game, p, o, window);
+      let s = this.effectScore(game, p, o, window);
+      // trigger-happy: a patient player waits for a better target, a beginner springs the Trap now
+      if (s === 0 && this.profile.trapHappy > 0 && this.eagerTrap(game, p, o) && this.rng.next() < this.profile.trapHappy) s = this.profile.responseThreshold + 1;
       if (s > bestScore) {
         bestScore = s;
         best = o;
       }
     }
-    const threshold = this.difficulty === 'hard' ? 28 : 30;
-    if (best && bestScore >= threshold) return best;
-    return null;
+    if (!best || bestScore < this.profile.responseThreshold) return null;
+    // did not notice the moment (only rolled when there was something worth doing, so the rolls stay few)
+    if (this.profile.missResponse > 0 && this.rng.next() < this.profile.missResponse) {
+      this.missedLast = true;
+      return null;
+    }
+    return best;
+  }
+
+  /** An opponent's Summon or attack that a removal Trap can answer right now (what a beginner springs at once). */
+  private eagerTrap(game: Game, p: PlayerId, o: Activation): boolean {
+    if (!o.card.isTrap || !o.effect.event || game.turnPlayer === p) return false;
+    const cats = o.effect.categories ?? [];
+    return cats.some((c) => c === 'destroy' || c === 'banish' || c === 'destroyMulti' || c === 'negateAttack');
   }
 
   async confirmTrigger(game: Game, p: PlayerId, act: Activation): Promise<boolean> {
     if (this.pointless(game, p, act)) return false;
+    let yes = true;
     if (act.effect.ai?.score) {
       try {
-        return act.effect.ai.score(this.ctxFor(game, p, act)) > 0;
+        yes = act.effect.ai.score(this.ctxFor(game, p, act)) > 0;
       } catch (e) {
         aiDebug.onHintError?.(act.card.name, e);
-        return true;
+        yes = true;
       }
     }
-    return true;
+    // forgot the "you can" trigger (Sangan, Witch of the Black Forest...)
+    if (yes && this.profile.forgetTrigger > 0 && this.rng.next() < this.profile.forgetTrigger) return false;
+    return yes;
   }
 
   /**
@@ -642,9 +713,10 @@ export class AIController implements PlayerController {
   }
 
   async declareCard(game: Game, p: PlayerId, prompt: string, names: string[]): Promise<string> {
-    // Prefer a card the opponent has revealed this turn.
+    // Prefer a card the opponent has revealed this turn, or one the AI remembers them adding to the hand.
     const opp = game.opp(p);
-    const known = game.players[opp].hand.filter((c) => c.revealedUntil >= game.turn).map((c) => c.name);
+    this.observe(game, p);
+    const known = game.players[opp].hand.filter((c) => c.revealedUntil >= game.turn || this.knows(c)).map((c) => c.name);
     const hit = names.find((n) => known.includes(n));
     return hit ?? names[this.rng.int(names.length)];
   }

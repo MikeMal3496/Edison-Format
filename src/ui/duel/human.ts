@@ -103,7 +103,9 @@ export class PacedController implements PlayerController {
   }
 
   async chooseAction(g: Game, p: PlayerId, actions: Action[]) {
-    await this.pacer.pace(g.phase === 'battle' ? 120 : 100);
+    // like a person at the table: a turn with many options takes a moment longer than one with nothing to do
+    const think = Math.min(Math.max(0, actions.length - 2), 10) * 8;
+    await this.pacer.pace((g.phase === 'battle' ? 120 : 100) + think);
     const a = await this.ai.chooseAction(g, p, actions);
     return a;
   }

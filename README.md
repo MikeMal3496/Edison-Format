@@ -42,6 +42,10 @@ and works offline.
   and keep the one that leaves the better board. They don't cheat: in the copies the Decks are reshuffled and your
   hand and set cards are guesses drawn from your deck's unseen cards. In mirror matches Hard beats the old AI 66%
   of the time and Normal 59% (`npm run test:ai`).
+  Each level plays like a real duelist of that level (`PROFILES` in `src/ai/ai.ts`): Easy makes a beginner's
+  mistakes (forgets a "you can" trigger, misses a chance to chain, springs a Trap on the first monster it sees,
+  swings with its best monster first into Set cards). Normal and Hard attack into a Set backrow with their least
+  valuable monster first to draw out the Trap, and remember cards you searched until those cards move.
 - **Duel screen**: portrait and landscape layouts, card previews, chain display, duel log,
   graveyard viewer that says when a card's effect can be used, a target picker that shows whose
   card and which zone, and an explanation when a card can't be used right now. "Smart" response

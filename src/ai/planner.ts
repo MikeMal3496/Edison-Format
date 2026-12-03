@@ -169,7 +169,8 @@ export class PlannerAI extends AIController {
   async chooseResponse(game: Game, p: PlayerId, req: ResponseRequest): Promise<Activation | null> {
     const heur = await super.chooseResponse(game, p, req);
     const plan = PLANNABLE.get(game);
-    if (!plan || !this.width || !req.options.length || planDebug.noResponses) return heur;
+    // a missed window stays missed: the player did not notice it, so there is nothing to think over
+    if (!plan || !this.width || !req.options.length || planDebug.noResponses || this.missedLast) return heur;
     // Think it over only when it matters: the heuristic wants to respond, or something just happened (a summon, an
     // attack, a chain). Plain phase windows with nothing going on would make every turn slow.
     if (!heur && req.kind === 'phase') return heur;
@@ -342,7 +343,8 @@ function hideUnknown(live: Game, copy: Game, p: PlayerId, seed: number, knows: (
   // the opponent's cards the AI has not seen: their hand, Deck, face-down monsters it never saw face up, set Spells/Traps
   const hiddenMon = op.mzone.filter((c): c is CardInstance => !!c && !c.faceUp && !knows(liveOf(c) ?? c));
   const hiddenST = op.szone.filter((c): c is CardInstance => !!c && !c.faceUp);
-  const hand = op.hand.filter((c) => c.revealedUntil < copy.turn);
+  // cards revealed this turn, or that the AI remembers them adding to the hand openly, stay what they are
+  const hand = op.hand.filter((c) => c.revealedUntil < copy.turn && !knows(liveOf(c) ?? c));
   if (fromDeck) {
     // deal them again from that same pool: right card types for the zones, right count, unknown order
     const pool = [...hand, ...op.deck, ...hiddenMon, ...hiddenST].map((c) => c.printedData);
