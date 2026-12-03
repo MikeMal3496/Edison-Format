@@ -56,6 +56,19 @@ for (const deck of PREMADE_DECKS) {
   for (const e of validateDeck(deck)) fail(deck.id, `validateDeck: ${e}`);
 }
 
+// The Winners list (decks with a real event result) holds 100 tournament decklists, each with a unique id and a
+// unique event + pilot + placing, and no card post-dating Edison anywhere in Main, Extra or Side.
+const winners = PREMADE_DECKS.filter((d) => d.event);
+if (winners.length !== 100) fail('winners', `${winners.length} event decks (expected 100).`);
+const ids = new Set(PREMADE_DECKS.map((d) => d.id));
+if (ids.size !== PREMADE_DECKS.length) fail('winners', 'duplicate deck ids.');
+const results = new Set(winners.map((d) => `${d.event!.name}|${d.event!.pilot}|${d.event!.place}`));
+if (results.size !== winners.length) fail('winners', 'the same event result appears twice.');
+for (const d of winners) {
+  if (!/^\d{4}-\d{2}(-\d{2})?$/.test(d.event!.date) || d.event!.date > '2026-12-31') fail(d.id, `bad event date ${d.event!.date}.`);
+  for (const [name] of [...d.main, ...d.extra, ...(d.side ?? [])]) if (isPostEdison(findCard(name)?.name ?? name)) fail(d.id, `${name} is post-Edison.`);
+}
+
 if (failures) {
   console.log(`\n${failures} problem(s).`);
   process.exit(1);

@@ -3,8 +3,9 @@
 //
 //   1. "Your music": a file the player picked in Settings (stored on the device, see userMusic.ts),
 //      looped with a crossfade from its end back into its start;
-//   2. the built-in recorded track: CC0 lo-fi hip-hop loops (public/audio/music/, credits in
-//      credits.ts), decoded once and looped sample-accurately on bar lines;
+//   2. the built-in recorded track: Lofi Christmas, 20 CC0 loops made for the app (public/audio/music/xmas-*,
+//      rendered by scripts/render-lofi-xmas.cjs, credits in credits.ts), shuffled, decoded once and looped
+//      sample-accurately on bar lines;
 //   3. the procedural fallback below, sequenced live with Web Audio (no files):
 //      - menu: calm, cool and nostalgic (84 BPM, soft e-piano, music-box arpeggio, flute-like lead);
 //      - duel: driving and tense (148 BPM, synth-brass lead, pumping bass, rock kit, arpeggios),
@@ -805,7 +806,7 @@ class MusicController {
   private pinch = false;
   private inited = false;
   private pending: { fade?: number; delay?: number } = {};
-  /** Decoded tracks by key ('rec:first-snow', 'user:12') with their level. */
+  /** Decoded tracks by key ('rec:xmas-silent-night', 'user:12') with their level. */
   private bufs = new Map<string, { buf: AudioBuffer; level: number }>();
   private loading = new Set<string>();
   private failed = new Set<string>();
@@ -878,7 +879,7 @@ class MusicController {
     this.setScene(null, { fade: 0.6 });
   }
 
-  /** What is playing now: 'rec:first-snow', 'user:3', 'proc:duel' … or null. */
+  /** What is playing now: 'rec:xmas-silent-night', 'user:3', 'proc:duel' … or null. */
   get playing(): string | null {
     return this.cur?.key ?? null;
   }

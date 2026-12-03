@@ -92,7 +92,7 @@ async function waitFor(page, fn, arg, ms = 15000) {
       const core = await import('/src/ui/audio/core.ts');
       return core.audioRunning() && music.playing ? { playing: music.playing } : null;
     });
-    const MENU = ['rec:first-snow', 'rec:snow-drift', 'rec:two-hour-delay', 'rec:chill-lofi'];
+    const MENU = await page.evaluate(async () => (await import('/src/ui/audio/samples.ts')).MUSIC_TRACKS.filter((t) => t.slot === 'menu').map((t) => 'rec:' + t.id));
     ok(playing && MENU.includes(playing.playing), `menu playlist plays after the first tap (${JSON.stringify(playing)})`);
 
     // is it audible? tap the music bus
@@ -178,10 +178,13 @@ async function waitFor(page, fn, arg, ms = 15000) {
     // switch off every menu track but First Snow: the playlist only plays First Snow after a skip
     await page.evaluate(async () => {
       const { updateSettings } = await import('/src/ui/settings.ts');
-      updateSettings({ musicOff: ['snow-drift', 'two-hour-delay', 'chill-lofi'] });
+      const { MUSIC_TRACKS } = await import('/src/ui/audio/samples.ts');
+      const menu = MUSIC_TRACKS.filter((t) => t.slot === 'menu');
+      updateSettings({ musicOff: menu.slice(1).map((t) => t.id) });
     });
+    const keep = await page.evaluate(async () => 'rec:' + (await import('/src/ui/audio/samples.ts')).MUSIC_TRACKS.find((t) => t.slot === 'menu').id);
     const only = await page.evaluate(async () => (await import('/src/ui/audio/music.ts')).music.playlist('menu').map((t) => t.key));
-    ok(only.length === 1 && only[0] === 'rec:first-snow', `switched-off built-in tracks leave the playlist (${only.join(', ')})`);
+    ok(only.length === 1 && only[0] === keep, `switched-off built-in tracks leave the playlist (${only.join(', ')})`);
     await page.evaluate(async () => (await import('/src/ui/settings.ts')).updateSettings({ musicOff: [] }));
 
     // haptics switch
@@ -261,7 +264,8 @@ async function waitFor(page, fn, arg, ms = 15000) {
     // ---------------------------------------------------------------- a duel (AI vs AI)
     await page.goto(BASE + 'duel-dev.html?mode=spectate&seed=7', { waitUntil: 'load' });
     await page.tap('body', { position: { x: 30, y: 30 } });
-    const DUEL = ['rec:funky-lofi-jam', 'rec:winter-blues', 'rec:lofi-hip-hop', 'rec:autumn'];
+    const DUEL = await page.evaluate(async () => (await import('/src/ui/audio/samples.ts')).MUSIC_TRACKS.filter((t) => t.slot === 'duel').map((t) => 'rec:' + t.id));
+    const PINCH = await page.evaluate(async () => (await import('/src/ui/audio/samples.ts')).MUSIC_TRACKS.filter((t) => t.slot === 'pinch').map((t) => 'rec:' + t.id));
     const duel = await waitFor(
       page,
       async () => {
@@ -281,7 +285,7 @@ async function waitFor(page, fn, arg, ms = 15000) {
       for (let i = 0; i < 80 && music.nowPlaying()?.slot !== 'duel'; i++) await new Promise((r) => setTimeout(r, 100));
       return { pinch: p, back: music.playing };
     });
-    ok(['rec:fire-place', 'rec:a-little-shade'].includes(pinch.pinch) && pinch.back === duel.playing, `pinch switches to the pinch playlist and back to the same duel track (${JSON.stringify(pinch)})`);
+    ok(PINCH.includes(pinch.pinch) && pinch.back === duel.playing, `pinch switches to the pinch playlist and back to the same duel track (${JSON.stringify(pinch)})`);
     await page.waitForTimeout(4000);
 
     // ---------------------------------------------------------------- offline levels

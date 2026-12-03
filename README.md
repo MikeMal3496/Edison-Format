@@ -33,9 +33,9 @@ and works offline.
   to Turbo Pack: Booster Three, including Hidden Arsenal and the Gold Series), the 4 Structure
   Decks (Zombie World, Spellcaster's Command, Warriors' Strike, Machina Mayhem), plus the Edison
   Forbidden & Limited list.
-- **55 premade decks with Side Decks**: the format's archetypes (Quickdraw Plant, Lightsworn,
+- **124 premade decks with Side Decks**: the format's archetypes (Quickdraw Plant, Lightsworn,
   Blackwings, Zombies, X-Sabers, Gladiator Beasts, Frog Monarchs, Tele-DAD, Hero Beat, Six
-  Samurai, Machina Gadgets, Gravekeeper's and many more) and 31 real tournament decklists from
+  Samurai, Machina Gadgets, Gravekeeper's and many more) and 100 real tournament decklists from
   SJC Edison and the Edison community.
 - **AI opponents**: easy, normal and hard. Normal and Hard look ahead (`src/ai/planner.ts`): before a Main
   Phase play or a response they try their best few options in copies of the duel, play on through the next turn,
@@ -80,8 +80,9 @@ and works offline.
 
 - **Installable phone app**: add it to your home screen; it runs offline, and updates install
   quietly without interrupting a duel.
-- **Sound and music**: card and impact sound effects, haptics, and shuffled lo-fi playlists for
-  the menu, duels and the pinch. All bundled audio is CC0; Settings → Audio credits lists every
+- **Sound and music**: card and impact sound effects, haptics, and Lofi Christmas: 20 shuffled lo-fi
+  tracks (16 public-domain carols and 4 original tunes, made for the app by `scripts/render-lofi-xmas.cjs`)
+  across the menu, duel and pinch playlists. All bundled audio is CC0; Settings → Audio credits lists every
   file. Settings → Your music plays your own audio files instead.
 - **Customization**: real-world sleeves and playmats: matte, gloss and foil sleeves, plain neoprene, felt
   and the starter-deck paper mat, and art mats and art sleeves printed with any card's official artwork (or a

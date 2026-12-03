@@ -39,16 +39,26 @@ export interface MusicTrack {
  * through (about three minutes) and then crossfades to the next track of the slot.
  */
 export const MUSIC_TRACKS: MusicTrack[] = [
-  { id: 'first-snow', slot: 'menu', title: 'First Snow', artist: 'HoliznaCC0', file: 'music/first-snow.m4a', loopStart: 0.5, loopEnd: 94.158458, bpm: 82 },
-  { id: 'snow-drift', slot: 'menu', title: 'Snow Drift', artist: 'HoliznaCC0', file: 'music/snow-drift.m4a', loopStart: 0.5, loopEnd: 90.852902, bpm: 85 },
-  { id: 'two-hour-delay', slot: 'menu', title: '2 Hour Delay', artist: 'HoliznaCC0', file: 'music/two-hour-delay.m4a', loopStart: 0.5, loopEnd: 96.499955, bpm: 80 },
-  { id: 'chill-lofi', slot: 'menu', title: 'Chill Lofi Inspired', artist: 'omfgdude', file: 'music/chill-lofi.m4a', loopStart: 0.5, loopEnd: 73.418277, bpm: 79 },
-  { id: 'funky-lofi-jam', slot: 'duel', title: 'Funky Hip Hop Lofi Jam', artist: 'omfgdude', file: 'music/funky-lofi-jam.m4a', loopStart: 0.5, loopEnd: 85.743719, bpm: 90.1 },
-  { id: 'winter-blues', slot: 'duel', title: 'Winter Blues', artist: 'HoliznaCC0', file: 'music/winter-blues.m4a', loopStart: 0.5, loopEnd: 91.066077, bpm: 84.8 },
-  { id: 'lofi-hip-hop', slot: 'duel', title: 'Lofi Hip Hop', artist: 'omfgdude', file: 'music/lofi-hip-hop.m4a', loopStart: 0.5, loopEnd: 91.060181, bpm: 84.8 },
-  { id: 'autumn', slot: 'duel', title: 'Autumn', artist: 'HoliznaCC0', file: 'music/autumn.m4a', loopStart: 0.5, loopEnd: 84.099456, bpm: 91.9 },
-  { id: 'fire-place', slot: 'pinch', title: 'Fire Place', artist: 'HoliznaCC0', file: 'music/fire-place.m4a', loopStart: 0.5, loopEnd: 78.406281, bpm: 98.6 },
-  { id: 'a-little-shade', slot: 'pinch', title: 'A Little Shade', artist: 'HoliznaCC0', file: 'music/a-little-shade.m4a', loopStart: 0.5, loopEnd: 84.747234, bpm: 91.2 },
+{ id: 'xmas-silent-night', slot: 'menu', title: 'Silent Night', artist: 'Lofi Christmas', file: 'music/xmas-silent-night.m4a', loopStart: 0.5, loopEnd: 102.318182, bpm: 66 },
+  { id: 'xmas-what-child', slot: 'menu', title: 'What Child Is This (Greensleeves)', artist: 'Lofi Christmas', file: 'music/xmas-what-child.m4a', loopStart: 0.5, loopEnd: 127.558824, bpm: 68 },
+  { id: 'xmas-first-noel', slot: 'menu', title: 'The First Noel', artist: 'Lofi Christmas', file: 'music/xmas-first-noel.m4a', loopStart: 0.5, loopEnd: 96.5, bpm: 70 },
+  { id: 'xmas-auld-lang-syne', slot: 'menu', title: 'Auld Lang Syne', artist: 'Lofi Christmas', file: 'music/xmas-auld-lang-syne.m4a', loopStart: 0.5, loopEnd: 120.5, bpm: 72 },
+  { id: 'xmas-o-come-faithful', slot: 'menu', title: 'O Come, All Ye Faithful', artist: 'Lofi Christmas', file: 'music/xmas-o-come-faithful.m4a', loopStart: 0.5, loopEnd: 151.357143, bpm: 70 },
+  { id: 'xmas-hot-cocoa', slot: 'menu', title: 'Hot Cocoa', artist: 'Lofi Christmas', file: 'music/xmas-hot-cocoa.m4a', loopStart: 0.5, loopEnd: 117.256757, bpm: 74 },
+  { id: 'xmas-snowed-in', slot: 'menu', title: 'Snowed In', artist: 'Lofi Christmas', file: 'music/xmas-snowed-in.m4a', loopStart: 0.5, loopEnd: 123.928571, bpm: 70 },
+  { id: 'xmas-jingle-bells', slot: 'duel', title: 'Jingle Bells', artist: 'Lofi Christmas', file: 'music/xmas-jingle-bells.m4a', loopStart: 0.5, loopEnd: 142.318182, bpm: 88 },
+  { id: 'xmas-deck-the-halls', slot: 'duel', title: 'Deck the Halls', artist: 'Lofi Christmas', file: 'music/xmas-deck-the-halls.m4a', loopStart: 0.5, loopEnd: 100.965116, bpm: 86 },
+  { id: 'xmas-we-wish-you', slot: 'duel', title: 'We Wish You a Merry Christmas', artist: 'Lofi Christmas', file: 'music/xmas-we-wish-you.m4a', loopStart: 0.5, loopEnd: 103.357143, bpm: 84 },
+  { id: 'xmas-joy-to-the-world', slot: 'duel', title: 'Joy to the World', artist: 'Lofi Christmas', file: 'music/xmas-joy-to-the-world.m4a', loopStart: 0.5, loopEnd: 126.214286, bpm: 84 },
+  { id: 'xmas-hark-the-herald', slot: 'duel', title: 'Hark! The Herald Angels Sing', artist: 'Lofi Christmas', file: 'music/xmas-hark-the-herald.m4a', loopStart: 0.5, loopEnd: 129.280488, bpm: 82 },
+  { id: 'xmas-good-king', slot: 'duel', title: 'Good King Wenceslas', artist: 'Lofi Christmas', file: 'music/xmas-good-king.m4a', loopStart: 0.5, loopEnd: 106.546512, bpm: 86 },
+  { id: 'xmas-angels-on-high', slot: 'duel', title: 'Angels We Have Heard on High', artist: 'Lofi Christmas', file: 'music/xmas-angels-on-high.m4a', loopStart: 0.5, loopEnd: 114.785714, bpm: 84 },
+  { id: 'xmas-night-sleigh', slot: 'duel', title: 'Night Sleigh', artist: 'Lofi Christmas', file: 'music/xmas-night-sleigh.m4a', loopStart: 0.5, loopEnd: 98.681818, bpm: 88 },
+  { id: 'xmas-ribbons', slot: 'duel', title: 'Ribbons', artist: 'Lofi Christmas', file: 'music/xmas-ribbons.m4a', loopStart: 0.5, loopEnd: 96.5, bpm: 90 },
+  { id: 'xmas-carol-of-the-bells', slot: 'pinch', title: 'Carol of the Bells', artist: 'Lofi Christmas', file: 'music/xmas-carol-of-the-bells.m4a', loopStart: 0.5, loopEnd: 90.5, bpm: 96 },
+  { id: 'xmas-god-rest-ye', slot: 'pinch', title: 'God Rest Ye Merry, Gentlemen', artist: 'Lofi Christmas', file: 'music/xmas-god-rest-ye.m4a', loopStart: 0.5, loopEnd: 97.521277, bpm: 94 },
+  { id: 'xmas-we-three-kings', slot: 'pinch', title: 'We Three Kings', artist: 'Lofi Christmas', file: 'music/xmas-we-three-kings.m4a', loopStart: 0.5, loopEnd: 94.413043, bpm: 92 },
+  { id: 'xmas-o-come-emmanuel', slot: 'pinch', title: 'O Come, O Come, Emmanuel', artist: 'Lofi Christmas', file: 'music/xmas-o-come-emmanuel.m4a', loopStart: 0.5, loopEnd: 94.413043, bpm: 92 },
 ];
 export const trackById = (id: string) => MUSIC_TRACKS.find((t) => t.id === id);
 
