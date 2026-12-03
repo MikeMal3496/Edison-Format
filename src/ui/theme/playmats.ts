@@ -2,8 +2,6 @@
 // felt and a kitchen table, and card-art mats (the official card artwork printed on neoprene, the way prize mats
 // and most players' own mats looked). Nothing here is drawn: surfaces are material textures, and every picture is
 // the card's official artwork (YGOPRODeck, the same source as the card images; see ../cards/officialArt.ts).
-// Theme mats follow the two-monster official promo mats of the day: two monsters side by side, each filling its
-// own half. They are original designs (no real product's logo or name).
 // When the artwork can't load (offline before it was ever cached, or official images turned off) an art mat
 // shows as plain neoprene in its base colour, with its event print and stitched edge.
 import { cachedOfficialImage, getOfficialImage, officialArtEnabled } from '../cards/officialArt';
@@ -25,8 +23,6 @@ export interface Playmat {
   printedZones?: boolean;
   /** Card whose official artwork is printed on the mat. */
   art?: string;
-  /** A theme mat's second card (the right-hand monster). */
-  art2?: string;
   /** Colour of the stitched edge. */
   edge?: string;
   /** A table surface (or a printed paper mat) that a visiting opponent wouldn't bring as their own mat. */
@@ -82,17 +78,6 @@ interface Def {
   print?: string;
   edge?: string;
   opponentSkips?: boolean;
-  /** Theme mats: the second card and the design colours. */
-  theme?: Theme;
-}
-
-interface Theme {
-  /** Right-hand card (the left one is the mat's art). */
-  art2: string;
-  /** Trim / seam colour, and the colours of the left and right halves (seen where an artwork doesn't reach). */
-  ink: string;
-  field: string;
-  field2: string;
 }
 
 const neoprene = (base: string, mid: string, dark: string) => `radial-gradient(ellipse at 50% 45%, ${mid} 0%, ${base} 60%, ${dark} 100%)`;
@@ -221,65 +206,6 @@ export const ART_MAT_CARDS = [
   'Cyber Dragon',
   'Blue-Eyes White Dragon',
 ];
-
-// ---------------------------------------------------------------- theme mats
-// Like the two-monster promo mats of 2009–2010: two monsters side by side, each filling its own half and meeting
-// at a thin seam. Each artwork is a whole, untouched picture in its own area, never blended into another.
-
-function themeDef(id: string, name: string, description: string, art: string, t: Theme, extra: Partial<Def> = {}): Def {
-  const base = t.field;
-  return artDef(art, {
-    id,
-    name,
-    description,
-    base,
-    accent: t.ink,
-    surface: neoprene(base, mix(base), '#050507'),
-    printedZones: true,
-    zoneLine: 'rgba(255,255,255,.7)',
-    zoneFill: 'rgba(0,0,0,.22)',
-    edge: t.ink,
-    theme: t,
-    ...extra,
-  });
-}
-
-/** A lighter middle tone for a neoprene gradient. */
-const mix = (hex: string) => {
-  const n = parseInt(hex.slice(1), 16);
-  const up = (v: number) => Math.min(255, Math.round(v * 1.6 + 12));
-  return `#${[(n >> 16) & 255, (n >> 8) & 255, n & 255].map((v) => up(v).toString(16).padStart(2, '0')).join('')}`;
-};
-
-const THEMES: Def[] = [
-  themeDef('theme-light-vs-dark', 'Light vs. Dark', 'Judgment Dragon and Dark Armed Dragon side by side.', 'Judgment Dragon', {
-    art2: 'Dark Armed Dragon',
-    ink: '#f4dc8c',
-    field: '#2a2008',
-    field2: '#1c0d2e',
-  }),
-  themeDef('theme-warriors-vs-spellcasters', 'Warriors vs. Spellcasters', 'Elemental Hero Stratos and Dark Magician side by side.', 'Elemental Hero Stratos', {
-    art2: 'Dark Magician',
-    ink: '#ffffff',
-    field: '#0d2347',
-    field2: '#2a0f3d',
-  }),
-  themeDef('theme-blackwings-vs-gladiators', 'Blackwings vs. Gladiators', 'Blackwing Armor Master and Gladiator Beast Gyzarus side by side.', 'Blackwing Armor Master', {
-    art2: 'Gladiator Beast Gyzarus',
-    ink: '#ff9a7a',
-    field: '#101418',
-    field2: '#3a120a',
-  }),
-  themeDef('theme-monarchs', 'Rulers of the Field', 'Caius and Raiza side by side, gold trim.', 'Caius the Shadow Monarch', {
-    art2: 'Raiza the Storm Monarch',
-    ink: '#f2d27a',
-    field: '#1d0f30',
-    field2: '#0b2418',
-  }),
-];
-
-/** Theme mats offered in the picker (after the art mats). */
-export const THEME_MAT_IDS = THEMES.map((d) => d.id);
 
 // ---------------------------------------------------------------- prestige mats
 // Six tournament mats earned by playing the big events (unlock rules: src/events/matUnlocks.ts). Each is an art mat
@@ -413,7 +339,11 @@ const LEGACY: Record<string, string> = {
   'cardboard-box': 'walnut-table',
   'living-room-carpet': 'walnut-table',
   'oak-library-table': 'walnut-table',
-  // single-artwork theme mats, withdrawn: each becomes its card's art mat
+  // theme mats, withdrawn: each becomes its (left-hand) card's art mat
+  'theme-light-vs-dark': artMatId('Judgment Dragon'),
+  'theme-warriors-vs-spellcasters': artMatId('Elemental Hero Stratos'),
+  'theme-blackwings-vs-gladiators': artMatId('Blackwing Armor Master'),
+  'theme-monarchs': artMatId('Caius the Shadow Monarch'),
   'theme-synchro': artMatId('Stardust Dragon'),
   'theme-scarlet': artMatId('Red Dragon Archfiend'),
   'theme-machina': artMatId('Machina Fortress'),
@@ -429,20 +359,7 @@ function artUrl(card: string | undefined): string | undefined {
   return cachedOfficialImage(card)?.art;
 }
 
-/** A theme mat's printed design: the trim and the seam between the two artworks. No text is printed. */
-function themeLayers(t: Theme): string[] {
-  const out: string[] = [];
-  // printed double trim just inside the stitched edge
-  out.push(
-    `${svgUri(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 500" preserveAspectRatio="none"><g fill="none" stroke="${t.ink}" vector-effect="non-scaling-stroke"><rect x="14" y="14" width="972" height="472" stroke-opacity=".55" stroke-width="2" vector-effect="non-scaling-stroke"/><rect x="22" y="22" width="956" height="456" stroke-opacity=".25" stroke-width="1" vector-effect="non-scaling-stroke"/></g></svg>`)} center / 100% 100% no-repeat`,
-  );
-  // the two artworks meet at a straight, thin printed seam
-  out.push(`linear-gradient(90deg, transparent calc(50% - 1px), ${t.ink} calc(50% - 1px), ${t.ink} calc(50% + 1px), transparent calc(50% + 1px))`);
-  return out;
-}
-
 function cssOf(d: Def): string {
-  if (d.theme) return themeCss(d, d.theme);
   const layers: string[] = [];
   if (d.texture) layers.push(d.texture);
   layers.push(LIGHT);
@@ -451,23 +368,6 @@ function cssOf(d: Def): string {
   // A mat half is about twice as wide as the (square) artwork, so cover crops its top and bottom. Anchor near the
   // top, where card art keeps the head and face, instead of the middle (which cut Judgment Dragon's head off).
   if (url) layers.push(ART_SCRIM, `url("${url}") ${ART_FOCUS} / cover no-repeat`);
-  layers.push(d.surface);
-  return layers.join(', ');
-}
-
-function themeCss(d: Def, t: Theme): string {
-  const layers: string[] = [];
-  if (d.texture) layers.push(d.texture);
-  layers.push(LIGHT);
-  layers.push(...themeLayers(t));
-  const a = artUrl(d.art);
-  const b = artUrl(t.art2);
-  if (a || b) layers.push(ART_SCRIM);
-  // each monster fills its own half, full width of the half, cropped at the bottom rather than squeezed
-  if (a) layers.push(`url("${a}") left ${ART_FOCUS.split(' ')[1]} / 50% auto no-repeat`);
-  if (b) layers.push(`url("${b}") right ${ART_FOCUS.split(' ')[1]} / 50% auto no-repeat`);
-  // the two halves' own colours (seen where an artwork is missing, or above and below it on a tall mat)
-  layers.push(`linear-gradient(90deg, ${t.field} 0%, ${t.field} 50%, ${t.field2} 50%, ${t.field2} 100%)`);
   layers.push(d.surface);
   return layers.join(', ');
 }
@@ -483,7 +383,6 @@ function build(d: Def): Playmat {
     zoneFill: d.zoneFill,
     printedZones: d.printedZones,
     art: d.art,
-    art2: d.theme?.art2,
     edge: d.edge,
     opponentSkips: d.opponentSkips,
     get css() {
@@ -494,8 +393,8 @@ function build(d: Def): Playmat {
 
 export const CUSTOM_MAT_ID = 'custom';
 
-/** Every offered mat: plain surfaces, the art mats, the theme mats, then the six event mats. */
-export const PLAYMATS: Playmat[] = [...PLAIN, ...ART_MAT_CARDS.map((c) => artDef(c)), ...THEMES, ...PRESTIGE].map(build);
+/** Every offered mat: plain surfaces, the art mats, then the six event mats. */
+export const PLAYMATS: Playmat[] = [...PLAIN, ...ART_MAT_CARDS.map((c) => artDef(c)), ...PRESTIGE].map(build);
 
 const artCache = new Map<string, Playmat>();
 
@@ -519,7 +418,7 @@ export function playmatById(id: string): Playmat {
 /** Once an art mat's artwork is looked up, paint it again (if the element still shows that mat). */
 function whenArtKnown(el: HTMLElement, id: string, m: Playmat, paint: () => void) {
   if (!officialArtEnabled()) return;
-  const pending = [m.art, m.art2].filter((c): c is string => !!c && cachedOfficialImage(c) === undefined);
+  const pending = [m.art].filter((c): c is string => !!c && cachedOfficialImage(c) === undefined);
   if (!pending.length) return;
   void Promise.all(pending.map((c) => getOfficialImage(c))).then((imgs) => {
     if (imgs.some(Boolean) && el.dataset.playmat === m.id && el.dataset.playmatReq === id) paint();
