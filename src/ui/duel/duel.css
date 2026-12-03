@@ -2983,23 +2983,19 @@
 .stage--compact .dc.is-def .st-atk { font-size: 0.72em; font-weight: 700; opacity: 0.7; }
 .stage--compact .st-sep { margin: 0 1px; }
 
-/* Your hand while you choose a play: cards you can use stand up and glow; the rest step back. */
+/* Your hand while you choose a play: cards you can use stand up; the rest step back. No glow or ring on the
+   hand (players found it distracting): the lift alone says which cards are playable. */
 .duel-root.awaiting-action .hand-me .dc:not(.can-act) .yc { filter: brightness(0.6) saturate(0.6); }
 .duel-root.awaiting-action .hand-me .dc.can-act {
   translate: 0 calc(var(--hw) * -0.1);
   transition: transform calc(200ms * var(--sp)) var(--ef-ease-out), translate calc(240ms * var(--sp)) var(--ease-spring, var(--ef-ease-out));
 }
-.duel-root.awaiting-action .hand-me .dc.can-act .yc {
-  box-shadow: 0 0 0 2px #f1dca0, 0 0 14px 2px rgba(241, 220, 160, 0.45), 0 10px 22px rgba(0, 0, 0, 0.6);
-  animation: handReady 2.4s ease-in-out infinite;
-}
-.duel-root.awaiting-action .hand-me .dc.can-act .dc-fx::before { display: none; }
-@keyframes handReady {
-  50% { box-shadow: 0 0 0 2px #f8e7b6, 0 0 22px 5px rgba(241, 220, 160, 0.6), 0 10px 22px rgba(0, 0, 0, 0.6); }
-}
+.duel-root .hand-me .dc.can-act .yc,
+.duel-root .hand-me .dc.is-response .yc { box-shadow: 0 10px 22px rgba(0, 0, 0, 0.6); animation: none; }
+.duel-root .hand-me .dc.can-act:hover .yc,
+.duel-root .hand-me .dc.is-swiping .yc { box-shadow: 0 14px 30px rgba(0, 0, 0, 0.8); }
+.duel-root .hand-me .dc.can-act .dc-fx::before { display: none; }
 /* Cards on the field you can use: the same warm ring, so "can I do something?" has one answer everywhere. */
 .duel-root.awaiting-action .side .dc.can-act .yc { box-shadow: 0 0 0 2px #f1dca0, 0 0 12px 2px rgba(241, 220, 160, 0.4); }
 
-@media (prefers-reduced-motion: reduce) {
-  .duel-root.awaiting-action .hand-me .dc.can-act .yc { animation: none; }
-}
+
