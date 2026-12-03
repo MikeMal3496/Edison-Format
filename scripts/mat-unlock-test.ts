@@ -40,7 +40,25 @@ for (const id of PRESTIGE_MAT_IDS) {
   check(open === close, `${id}: balanced tags (${open} open, ${close} close)`);
   check(!/NaN|undefined/.test(m.css), `${id}: no NaN/undefined in the css`);
 }
-check(PLAYMATS.length === 26, `26 mats offered (got ${PLAYMATS.length})`);
+check(PLAYMATS.length === 46, `46 mats offered (got ${PLAYMATS.length})`);
+// the everyday surfaces people duelled on: each renders, has its own look, and opponents bring only mats (not tables)
+const SURFACES = ['neo-purple', 'neo-white', 'mouse-pad', 'notebook-graph', 'beach-towel', 'kitchen-gingham', 'cafeteria-table', 'convention-table', 'shop-counter', 'cardboard-box', 'living-room-carpet', 'oak-library-table'];
+for (const id of SURFACES) {
+  const m = playmatById(id);
+  check(m.id === id, `${id}: offered`);
+  check(!m.art, `${id}: a material, not artwork`);
+  check(!!m.css && !/NaN|undefined/.test(m.css), `${id}: css renders`);
+  for (const svg of [...m.css.matchAll(/data:image\/svg\+xml;utf8,([^"]*)"\)/g)].map((x) => decodeURIComponent(x[1]))) check(svg.startsWith('<svg') && svg.endsWith('</svg>'), `${id}: well-formed svg layer`);
+}
+{
+  const plain = PLAYMATS.filter((m) => !m.art);
+  check(new Set(plain.map((m) => m.css)).size === plain.length, 'every material mat looks different');
+}
+const tableMats = PLAYMATS.filter((m) => m.opponentSkips).map((m) => m.id);
+for (const id of ['green-felt', 'walnut-table', 'starter-game-mat', 'cafeteria-table', 'convention-table', 'shop-counter', 'kitchen-gingham', 'living-room-carpet', 'oak-library-table']) check(tableMats.includes(id), `${id}: a table, not brought by opponents`);
+for (let i = 0; i < 300; i++) check(!tableMats.includes(opponentMat(`Player ${i}`, 'tournament-black')), `opponentMat(Player ${i}) is a mat a player brings`);
+for (const c of ['Thought Ruler Archfiend', 'Celestia, Lightsworn Angel', 'Blackwing - Gale the Whirlwind', 'Plaguespreader Zombie', 'XX-Saber Faultroll', 'Lonefire Blossom', 'Cyber Dragon', 'Blue-Eyes White Dragon'])
+  check(PLAYMATS.some((x) => x.id === artMatId(c) && x.art === c), `${c}: offered as an art mat`);
 // single-card art mats asked for by name
 for (const c of ['Krebons', 'Honest', 'Destiny Hero - Malicious', 'Destiny Draw', 'Gladiator Beast Heraklinos', 'Pot of Greed']) {
   const m = PLAYMATS.find((x) => x.id === artMatId(c));
