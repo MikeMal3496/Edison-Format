@@ -25,6 +25,8 @@ export interface Playmat {
   art?: string;
   /** Colour of the stitched edge. */
   edge?: string;
+  /** A table surface (or a printed paper mat) that a visiting opponent wouldn't bring as their own mat. */
+  opponentSkips?: boolean;
   /** CSS background value (reads the artwork cache, so it can change once the artwork is known). */
   readonly css: string;
 }
@@ -75,6 +77,7 @@ interface Def {
   art?: string;
   print?: string;
   edge?: string;
+  opponentSkips?: boolean;
 }
 
 const neoprene = (base: string, mid: string, dark: string) => `radial-gradient(ellipse at 50% 45%, ${mid} 0%, ${base} 60%, ${dark} 100%)`;
@@ -118,6 +121,7 @@ const PLAIN: Def[] = [
   },
   {
     id: 'starter-game-mat',
+    opponentSkips: true,
     name: 'Starter Deck Game Mat',
     description: 'The fold-out paper mat from a starter deck, zones printed and labelled.',
     base: '#1b3f73',
@@ -132,6 +136,7 @@ const PLAIN: Def[] = [
   },
   {
     id: 'green-felt',
+    opponentSkips: true,
     name: 'Green Felt',
     description: 'Card-room felt with a soft woven nap.',
     base: '#0f3d26',
@@ -143,6 +148,7 @@ const PLAIN: Def[] = [
   },
   {
     id: 'walnut-table',
+    opponentSkips: true,
     name: 'Walnut Table',
     description: 'No mat: duelling on the wooden kitchen table.',
     base: '#3b2414',
@@ -191,6 +197,14 @@ export const ART_MAT_CARDS = [
   'Destiny Draw',
   'Gladiator Beast Heraklinos',
   'Pot of Greed',
+  'Thought Ruler Archfiend',
+  'Celestia, Lightsworn Angel',
+  'Blackwing - Gale the Whirlwind',
+  'Plaguespreader Zombie',
+  'XX-Saber Faultroll',
+  'Lonefire Blossom',
+  'Cyber Dragon',
+  'Blue-Eyes White Dragon',
 ];
 
 // ---------------------------------------------------------------- prestige mats
@@ -312,6 +326,29 @@ const LEGACY: Record<string, string> = {
   'dad-dark-armed': artMatId('Dark Armed Dragon'),
   'dad-thought-ruler': artMatId('Thought Ruler Archfiend'),
   'dad-teleport': artMatId('Krebons'),
+  // everyday surfaces tried briefly and withdrawn
+  'neo-purple': 'neo-navy',
+  'neo-white': 'tournament-black',
+  'mouse-pad': 'tournament-black',
+  'notebook-graph': 'starter-game-mat',
+  'beach-towel': 'green-felt',
+  'kitchen-gingham': 'neo-red',
+  'cafeteria-table': 'walnut-table',
+  'convention-table': 'tournament-black',
+  'shop-counter': 'neo-navy',
+  'cardboard-box': 'walnut-table',
+  'living-room-carpet': 'walnut-table',
+  'oak-library-table': 'walnut-table',
+  // theme mats, withdrawn: each becomes its (left-hand) card's art mat
+  'theme-light-vs-dark': artMatId('Judgment Dragon'),
+  'theme-warriors-vs-spellcasters': artMatId('Elemental Hero Stratos'),
+  'theme-blackwings-vs-gladiators': artMatId('Blackwing Armor Master'),
+  'theme-monarchs': artMatId('Caius the Shadow Monarch'),
+  'theme-synchro': artMatId('Stardust Dragon'),
+  'theme-scarlet': artMatId('Red Dragon Archfiend'),
+  'theme-machina': artMatId('Machina Fortress'),
+  'theme-lightsworn': artMatId('Celestia, Lightsworn Angel'),
+  'theme-undead': artMatId('Zombie Master'),
 };
 
 // ---------------------------------------------------------------- building
@@ -347,6 +384,7 @@ function build(d: Def): Playmat {
     printedZones: d.printedZones,
     art: d.art,
     edge: d.edge,
+    opponentSkips: d.opponentSkips,
     get css() {
       return cssOf(d);
     },
@@ -379,9 +417,11 @@ export function playmatById(id: string): Playmat {
 
 /** Once an art mat's artwork is looked up, paint it again (if the element still shows that mat). */
 function whenArtKnown(el: HTMLElement, id: string, m: Playmat, paint: () => void) {
-  if (!m.art || !officialArtEnabled() || cachedOfficialImage(m.art) !== undefined) return;
-  void getOfficialImage(m.art).then((img) => {
-    if (img && el.dataset.playmat === m.id && el.dataset.playmatReq === id) paint();
+  if (!officialArtEnabled()) return;
+  const pending = [m.art].filter((c): c is string => !!c && cachedOfficialImage(c) === undefined);
+  if (!pending.length) return;
+  void Promise.all(pending.map((c) => getOfficialImage(c))).then((imgs) => {
+    if (imgs.some(Boolean) && el.dataset.playmat === m.id && el.dataset.playmatReq === id) paint();
   });
 }
 
@@ -417,7 +457,7 @@ export function applyMatVars(el: HTMLElement, id: string) {
 
 /** The opponent brings their own mat: a stable pick per opponent name, never the same as yours. */
 export function opponentMat(oppName: string, mine: string): string {
-  const pool = PLAYMATS.filter((m) => m.id !== mine && m.id !== 'green-felt' && m.id !== 'walnut-table' && m.id !== 'starter-game-mat' && !isPrestigeMat(m.id));
+  const pool = PLAYMATS.filter((m) => m.id !== mine && !m.opponentSkips && !isPrestigeMat(m.id));
   let h = 0;
   for (const ch of oppName) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
   return (pool[h % pool.length] ?? PLAYMATS[0]).id;

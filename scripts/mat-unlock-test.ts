@@ -40,7 +40,17 @@ for (const id of PRESTIGE_MAT_IDS) {
   check(open === close, `${id}: balanced tags (${open} open, ${close} close)`);
   check(!/NaN|undefined/.test(m.css), `${id}: no NaN/undefined in the css`);
 }
-check(PLAYMATS.length === 26, `26 mats offered (got ${PLAYMATS.length})`);
+check(PLAYMATS.length === 34, `34 mats offered (got ${PLAYMATS.length})`);
+// withdrawn theme mats load as their card's art mat
+for (const [id, card] of [['theme-light-vs-dark', 'Judgment Dragon'], ['theme-warriors-vs-spellcasters', 'Elemental Hero Stratos'], ['theme-blackwings-vs-gladiators', 'Blackwing Armor Master'], ['theme-monarchs', 'Caius the Shadow Monarch'], ['theme-synchro', 'Stardust Dragon'], ['theme-scarlet', 'Red Dragon Archfiend'], ['theme-machina', 'Machina Fortress'], ['theme-lightsworn', 'Celestia, Lightsworn Angel'], ['theme-undead', 'Zombie Master']])
+  check(playmatById(id).id === artMatId(card), `legacy ${id}: ${card} art mat`);
+// withdrawn everyday surfaces still load, as the closest plain mat
+for (const id of ['neo-purple', 'mouse-pad', 'notebook-graph', 'cafeteria-table', 'shop-counter', 'oak-library-table']) check(!playmatById(id).art && playmatById(id).id !== id, `legacy ${id}: a plain mat`);
+const tableMats = PLAYMATS.filter((m) => m.opponentSkips).map((m) => m.id);
+check(same(tableMats, ['starter-game-mat', 'green-felt', 'walnut-table']), 'opponents skip the starter mat, felt and the table');
+for (let i = 0; i < 300; i++) check(!tableMats.includes(opponentMat(`Player ${i}`, 'tournament-black')), `opponentMat(Player ${i}) is a mat a player brings`);
+for (const c of ['Thought Ruler Archfiend', 'Celestia, Lightsworn Angel', 'Blackwing - Gale the Whirlwind', 'Plaguespreader Zombie', 'XX-Saber Faultroll', 'Lonefire Blossom', 'Cyber Dragon', 'Blue-Eyes White Dragon'])
+  check(PLAYMATS.some((x) => x.id === artMatId(c) && x.art === c), `${c}: offered as an art mat`);
 // single-card art mats asked for by name
 for (const c of ['Krebons', 'Honest', 'Destiny Hero - Malicious', 'Destiny Draw', 'Gladiator Beast Heraklinos', 'Pot of Greed']) {
   const m = PLAYMATS.find((x) => x.id === artMatId(c));
