@@ -9,7 +9,7 @@ const store = new Map<string, string>();
 };
 
 import { EVENT_KEYS, eventTableMat, isMatUnlocked, loadUnlockedMats, matsEarnedFrom, syncMatUnlocks, unlockMats, MAT_UNLOCK_TEXT } from '../src/events';
-import { PLAYMATS, PRESTIGE_MAT_IDS, artMatId, opponentMat, playmatById } from '../src/ui/theme/playmats';
+import { PLAYMATS, PRESTIGE_MAT_IDS, THEME_MAT_IDS, artMatId, opponentMat, playmatById } from '../src/ui/theme/playmats';
 import { SLEEVES, artSleeveId, sleeveById } from '../src/ui/theme/sleeves';
 import { allCards } from '../src/cards';
 
@@ -40,22 +40,31 @@ for (const id of PRESTIGE_MAT_IDS) {
   check(open === close, `${id}: balanced tags (${open} open, ${close} close)`);
   check(!/NaN|undefined/.test(m.css), `${id}: no NaN/undefined in the css`);
 }
-check(PLAYMATS.length === 46, `46 mats offered (got ${PLAYMATS.length})`);
-// the everyday surfaces people duelled on: each renders, has its own look, and opponents bring only mats (not tables)
-const SURFACES = ['neo-purple', 'neo-white', 'mouse-pad', 'notebook-graph', 'beach-towel', 'kitchen-gingham', 'cafeteria-table', 'convention-table', 'shop-counter', 'cardboard-box', 'living-room-carpet', 'oak-library-table'];
-for (const id of SURFACES) {
+check(PLAYMATS.length === 43, `43 mats offered (got ${PLAYMATS.length})`);
+// theme mats: original designs in the layout of the 2009–2010 promo mats. Each prints a title and trim, uses
+// artwork of cards in the pool, and a versus mat shows two monsters in their own halves with a VS band over the seam
+check(THEME_MAT_IDS.length === 9, `9 theme mats (got ${THEME_MAT_IDS.length})`);
+for (const id of THEME_MAT_IDS) {
   const m = playmatById(id);
-  check(m.id === id, `${id}: offered`);
-  check(!m.art, `${id}: a material, not artwork`);
-  check(!!m.css && !/NaN|undefined/.test(m.css), `${id}: css renders`);
-  for (const svg of [...m.css.matchAll(/data:image\/svg\+xml;utf8,([^"]*)"\)/g)].map((x) => decodeURIComponent(x[1]))) check(svg.startsWith('<svg') && svg.endsWith('</svg>'), `${id}: well-formed svg layer`);
+  check(m.id === id && PLAYMATS.includes(m), `${id}: offered`);
+  check(!!m.art && cardNames.has(m.art), `${id}: hero art ${m.art} is in the card pool`);
+  if (m.art2) check(cardNames.has(m.art2), `${id}: second art ${m.art2} is in the card pool`);
+  check(m.printedZones === true, `${id}: printed zones`);
+  const svgs = [...m.css.matchAll(/data:image\/svg\+xml;utf8,([^"]*)"\)/g)].map((x) => decodeURIComponent(x[1]));
+  for (const svg of svgs) check(svg.startsWith('<svg') && svg.endsWith('</svg>'), `${id}: well-formed svg layer`);
+  check(svgs.some((x) => x.includes(m.name.toUpperCase().replace('&', '&amp;'))), `${id}: title printed on the mat`);
+  check(!/NaN|undefined/.test(m.css), `${id}: no NaN/undefined in the css`);
+  check(!/url\("https?:/.test(m.css), `${id}: without the artwork, no image URL (plain neoprene and the print)`);
+  check(!(PRESTIGE_MAT_IDS as readonly string[]).includes(id), `${id}: not locked`);
 }
-{
-  const plain = PLAYMATS.filter((m) => !m.art);
-  check(new Set(plain.map((m) => m.css)).size === plain.length, 'every material mat looks different');
-}
+const versus = THEME_MAT_IDS.map(playmatById).filter((m) => m.art2);
+check(versus.length === 4, `4 versus mats (got ${versus.length})`);
+for (const m of versus) check(m.art2 !== m.art, `${m.id}: two different monsters`);
+for (const m of versus) check([...m.css.matchAll(/data:image\/svg\+xml;utf8,([^"]*)"\)/g)].some((x) => decodeURIComponent(x[1]).includes('>VS</text>')), `${m.id}: VS badge`);
+// withdrawn everyday surfaces still load, as the closest plain mat
+for (const id of ['neo-purple', 'mouse-pad', 'notebook-graph', 'cafeteria-table', 'shop-counter', 'oak-library-table']) check(!playmatById(id).art && playmatById(id).id !== id, `legacy ${id}: a plain mat`);
 const tableMats = PLAYMATS.filter((m) => m.opponentSkips).map((m) => m.id);
-for (const id of ['green-felt', 'walnut-table', 'starter-game-mat', 'cafeteria-table', 'convention-table', 'shop-counter', 'kitchen-gingham', 'living-room-carpet', 'oak-library-table']) check(tableMats.includes(id), `${id}: a table, not brought by opponents`);
+check(same(tableMats, ['starter-game-mat', 'green-felt', 'walnut-table']), 'opponents skip the starter mat, felt and the table');
 for (let i = 0; i < 300; i++) check(!tableMats.includes(opponentMat(`Player ${i}`, 'tournament-black')), `opponentMat(Player ${i}) is a mat a player brings`);
 for (const c of ['Thought Ruler Archfiend', 'Celestia, Lightsworn Angel', 'Blackwing - Gale the Whirlwind', 'Plaguespreader Zombie', 'XX-Saber Faultroll', 'Lonefire Blossom', 'Cyber Dragon', 'Blue-Eyes White Dragon'])
   check(PLAYMATS.some((x) => x.id === artMatId(c) && x.art === c), `${c}: offered as an art mat`);

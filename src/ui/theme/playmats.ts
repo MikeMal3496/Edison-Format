@@ -1,8 +1,9 @@
 // Playmats, modelled on what people actually duelled on in 2010: plain neoprene, the paper starter-deck mat,
-// felt, a kitchen table and the other surfaces of the day (a cloth mouse pad, a notebook page, the cafeteria,
-// the pizzeria's back room, a convention hall, the card shop's glass counter, a box lid, the carpet, a towel), and card-art mats (the official card artwork printed on neoprene, the way prize mats
+// felt and a kitchen table, and card-art mats (the official card artwork printed on neoprene, the way prize mats
 // and most players' own mats looked). Nothing here is drawn: surfaces are material textures, and every picture is
 // the card's official artwork (YGOPRODeck, the same source as the card images; see ../cards/officialArt.ts).
+// Theme mats follow the layouts of the official promo mats of the day: one hero artwork with a printed title, or
+// two monsters facing off across a printed "VS" split. They are original designs (no real product's logo or name).
 // When the artwork can't load (offline before it was ever cached, or official images turned off) an art mat
 // shows as plain neoprene in its base colour, with its event print and stitched edge.
 import { cachedOfficialImage, getOfficialImage, officialArtEnabled } from '../cards/officialArt';
@@ -24,9 +25,11 @@ export interface Playmat {
   printedZones?: boolean;
   /** Card whose official artwork is printed on the mat. */
   art?: string;
+  /** A theme mat's second card (the right-hand monster of a versus mat). */
+  art2?: string;
   /** Colour of the stitched edge. */
   edge?: string;
-  /** A table or venue surface that a visiting opponent wouldn't bring. */
+  /** A table surface (or a printed paper mat) that a visiting opponent wouldn't bring as their own mat. */
   opponentSkips?: boolean;
   /** CSS background value (reads the artwork cache, so it can change once the artwork is known). */
   readonly css: string;
@@ -56,23 +59,6 @@ const WOOD = svgUri(
   `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 1000" preserveAspectRatio="none"><filter id="w" x="0" y="0" width="100%" height="100%"><feTurbulence type="fractalNoise" baseFrequency=".0035 .09" numOctaves="4" seed="7" stitchTiles="stitch"/><feColorMatrix values="0 0 0 .55 .2  0 0 0 .32 .11  0 0 0 .16 .05  0 0 0 0 .55"/></filter><rect width="1600" height="1000" filter="url(#w)"/><g stroke="#000" stroke-opacity=".28" stroke-width="3">${[0, 1, 2, 3, 4, 5].map((i) => `<line x1="0" y1="${i * 200 + 40}" x2="1600" y2="${i * 200 + 40}"/>`).join('')}</g></svg>`,
 );
 
-/** Coloured specks or fibres: noise thresholded to a sparse scatter of one colour (laminate flecks, carpet tufts). */
-const speckTile = (size: number, freq: string, rgb: [number, number, number], slope: number, offset: number, seed = 3) =>
-  svgUri(
-    `<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}"><filter id="s" x="0" y="0" width="100%" height="100%"><feTurbulence type="fractalNoise" baseFrequency="${freq}" numOctaves="2" seed="${seed}" stitchTiles="stitch"/><feColorMatrix values="0 0 0 0 ${rgb[0]}  0 0 0 0 ${rgb[1]}  0 0 0 0 ${rgb[2]}  ${slope} 0 0 0 ${offset}"/></filter><rect width="${size}" height="${size}" filter="url(#s)"/></svg>`,
-  );
-
-/** Woven cloth: a fine crosshatch (a cloth-top mouse pad, a towel's terry loops). */
-const weave = (color: string, px: number) =>
-  `repeating-linear-gradient(0deg, ${color} 0 1px, transparent 1px ${px}px), repeating-linear-gradient(90deg, ${color} 0 1px, transparent 1px ${px}px)`;
-
-/** Laminate tabletop flecks (school cafeteria tables). */
-const FLECKS = `${speckTile(160, '.9', [0.22, 0.2, 0.17], 9, -6.1)} 0 0 / 160px 160px repeat, ${speckTile(140, '1.3', [1, 1, 1], 8, -5.6, 11)} 0 0 / 140px 140px repeat`;
-/** Low-pile living-room carpet: dense light and dark tufts. */
-const CARPET = `${speckTile(120, '1.8', [0, 0, 0], 2, -0.95, 5)} 0 0 / 120px 120px repeat, ${speckTile(120, '1.8', [1, 1, 1], 2, -1.15, 9)} 0 0 / 120px 120px repeat`;
-/** Kraft board: long paper fibres. */
-const KRAFT = `${noiseTile(220, '.02 .6', 0.09, 3, 4)} 0 0 / 220px 220px repeat`;
-
 /** Printed text in a mat's corner (an event mat's name and date). */
 const printLayer = (text: string, color: string) =>
   `${svgUri(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${Math.max(200, text.length * 17)} 30"><text x="100%" y="21" text-anchor="end" font-family="Arial Narrow, Arial, Helvetica, sans-serif" font-weight="700" font-size="18" letter-spacing="3" fill="${color}" fill-opacity=".85">${text}</text></svg>`)} right 3.5% bottom 4% / auto 5.5% no-repeat`;
@@ -95,8 +81,23 @@ interface Def {
   art?: string;
   print?: string;
   edge?: string;
-  /** A table or venue surface (or a printed mat) that a visiting opponent wouldn't bring as their own mat. */
   opponentSkips?: boolean;
+  /** Theme mats: how the artwork is laid out, the second card, the printed title and the design colours. */
+  theme?: Theme;
+}
+
+interface Theme {
+  layout: 'panel' | 'versus';
+  /** Right-hand card of a versus mat. */
+  art2?: string;
+  /** Title printed on the mat. */
+  title: string;
+  /** Small line under the title. */
+  tagline: string;
+  /** Title / trim colour, and the colour field the artwork fades into (the right side of a versus mat). */
+  ink: string;
+  field: string;
+  field2?: string;
 }
 
 const neoprene = (base: string, mid: string, dark: string) => `radial-gradient(ellipse at 50% 45%, ${mid} 0%, ${base} 60%, ${dark} 100%)`;
@@ -176,153 +177,6 @@ const PLAIN: Def[] = [
     zoneFill: 'rgba(20,10,4,.28)',
     surface: `linear-gradient(135deg, rgba(255,255,255,.1) 0%, rgba(255,255,255,0) 40%, rgba(0,0,0,.25) 100%), ${WOOD} center / cover no-repeat, linear-gradient(180deg, #5a361d 0%, #3d2412 50%, #4d2e17 100%)`,
   },
-  {
-    id: 'neo-purple',
-    name: 'Purple Neoprene',
-    description: 'Plain purple rubber-backed mat, the colour of a Spellcaster deck box.',
-    base: '#24113a',
-    accent: '#eadcff',
-    zoneLine: 'rgba(234,220,255,.6)',
-    zoneFill: 'rgba(255,255,255,.03)',
-    surface: neoprene('#24113a', '#3a1d5c', '#0e0618'),
-    texture: NEOPRENE,
-    edge: 'rgba(234,220,255,.2)',
-  },
-  {
-    id: 'neo-white',
-    name: 'White Neoprene',
-    description: 'A white mat with black zone printing: looks sharp, shows every coffee ring.',
-    base: '#e9e9e6',
-    accent: '#1d1f24',
-    zoneLine: 'rgba(28,30,36,.62)',
-    zoneFill: 'rgba(0,0,0,.035)',
-    surface: neoprene('#e4e4e0', '#f6f6f3', '#bdbdb7'),
-    texture: NEOPRENE,
-    edge: 'rgba(0,0,0,.25)',
-  },
-  {
-    id: 'mouse-pad',
-    name: 'Gaming Mouse Pad',
-    description: 'A desk-size cloth mouse pad: the playmat before people owned playmats.',
-    base: '#1a1c20',
-    accent: '#c9d3e0',
-    zoneLine: 'rgba(200,212,228,.5)',
-    zoneFill: 'rgba(255,255,255,.025)',
-    surface: `${weave('rgba(255,255,255,.035)', 3)}, radial-gradient(ellipse at 50% 45%, #2a2d33 0%, #1b1d22 60%, #0d0e11 100%)`,
-    texture: NEOPRENE,
-    edge: 'rgba(160,170,185,.35)',
-  },
-  {
-    id: 'notebook-graph',
-    name: 'Graph Paper',
-    description: 'Zones drawn in pencil on a page torn from a school notebook.',
-    base: '#f3f1e8',
-    accent: '#2c3a66',
-    zoneLine: 'rgba(52,54,62,.68)',
-    zoneFill: 'rgba(60,60,70,.035)',
-    printedZones: true,
-    // the red margin rule, then the blue grid
-    surface:
-      'linear-gradient(90deg, transparent 6%, rgba(214,60,70,.55) 6%, rgba(214,60,70,.55) 6.25%, transparent 6.25%), repeating-linear-gradient(0deg, rgba(70,120,200,.28) 0 1px, transparent 1px 22px), repeating-linear-gradient(90deg, rgba(70,120,200,.28) 0 1px, transparent 1px 22px), linear-gradient(180deg, #f7f5ec 0%, #efece1 100%)',
-    texture: PAPER,
-  },
-  {
-    id: 'beach-towel',
-    name: 'Beach Towel',
-    description: 'Summer duels on a striped terry towel. Shuffle carefully: sand.',
-    base: '#0f6b73',
-    accent: '#fff3d6',
-    zoneLine: 'rgba(255,248,230,.78)',
-    zoneFill: 'rgba(0,0,0,.12)',
-    surface: `${weave('rgba(0,0,0,.07)', 4)}, linear-gradient(180deg, #e8742c 0 14%, #fff1d2 14% 20%, #0f6b73 20% 80%, #fff1d2 80% 86%, #e8742c 86% 100%)`,
-    texture: FELT,
-  },
-  {
-    id: 'kitchen-gingham',
-    name: 'Pizzeria Tablecloth',
-    description: 'Red-and-white check vinyl: locals in the back room of the pizza place.',
-    base: '#b8282c',
-    accent: '#ffffff',
-    zoneLine: 'rgba(70,8,10,.75)',
-    zoneFill: 'rgba(255,255,255,.62)',
-    surface:
-      'repeating-linear-gradient(0deg, rgba(190,30,36,.55) 0 28px, transparent 28px 56px), repeating-linear-gradient(90deg, rgba(190,30,36,.55) 0 28px, transparent 28px 56px), linear-gradient(135deg, rgba(255,255,255,.18), rgba(255,255,255,0) 45%), #fbf7f2',
-    opponentSkips: true,
-  },
-  {
-    id: 'cafeteria-table',
-    name: 'Cafeteria Table',
-    description: 'Speckled laminate at lunch period. Nobody wipes it.',
-    base: '#d8d1bf',
-    accent: '#3a3226',
-    zoneLine: 'rgba(58,50,38,.55)',
-    zoneFill: 'rgba(80,60,30,.05)',
-    surface: 'linear-gradient(160deg, rgba(255,255,255,.22) 0%, rgba(255,255,255,0) 35%), linear-gradient(180deg, #ddd6c4 0%, #cfc7b3 100%)',
-    texture: FLECKS,
-    opponentSkips: true,
-  },
-  {
-    id: 'convention-table',
-    name: 'Convention Hall Table',
-    description: 'A long folding table under a white plastic cover, still creased from the box.',
-    base: '#eceef1',
-    accent: '#1f3150',
-    zoneLine: 'rgba(31,49,80,.5)',
-    zoneFill: 'rgba(31,49,80,.04)',
-    surface:
-      'linear-gradient(90deg, transparent 33.2%, rgba(0,0,0,.07) 33.3%, rgba(255,255,255,.7) 33.5%, transparent 33.7%, transparent 66.5%, rgba(0,0,0,.07) 66.6%, rgba(255,255,255,.7) 66.8%, transparent 67%), linear-gradient(180deg, transparent 49.7%, rgba(0,0,0,.06) 49.8%, rgba(255,255,255,.7) 50.1%, transparent 50.3%), radial-gradient(ellipse at 50% 30%, #fbfcfd 0%, #e9ecf0 70%, #d3d7dd 100%)',
-    texture: PAPER,
-    opponentSkips: true,
-  },
-  {
-    id: 'shop-counter',
-    name: 'Card Shop Counter',
-    description: 'The glass display case at the register, singles glinting under it.',
-    base: '#0b1420',
-    accent: '#bfe3ff',
-    zoneLine: 'rgba(200,232,255,.55)',
-    zoneFill: 'rgba(160,210,255,.04)',
-    surface:
-      'linear-gradient(115deg, transparent 18%, rgba(255,255,255,.08) 19%, rgba(255,255,255,.02) 24%, transparent 25%, transparent 58%, rgba(255,255,255,.06) 59%, transparent 63%), linear-gradient(180deg, rgba(190,220,255,.10), rgba(190,220,255,0) 30%), radial-gradient(ellipse at 50% 45%, #1a2c44 0%, #0d1828 60%, #04080e 100%)',
-    texture: FELT,
-    edge: 'rgba(200,210,220,.55)',
-    opponentSkips: true,
-  },
-  {
-    id: 'cardboard-box',
-    name: 'Cardboard Box Lid',
-    description: 'The lid of a booster box, flipped over. Some tape still on it.',
-    base: '#a77a46',
-    accent: '#2c1d0e',
-    zoneLine: 'rgba(44,29,14,.6)',
-    zoneFill: 'rgba(60,35,10,.08)',
-    surface:
-      'linear-gradient(180deg, transparent 44%, rgba(232,206,150,.55) 44%, rgba(222,196,140,.5) 56%, transparent 56%), radial-gradient(ellipse at 50% 45%, #b98a52 0%, #a67946 60%, #7d5730 100%)',
-    texture: KRAFT,
-  },
-  {
-    id: 'living-room-carpet',
-    name: 'Living Room Carpet',
-    description: 'Cross-legged on the floor after school, cards in a fan around you.',
-    base: '#8a7d6c',
-    accent: '#fff4e2',
-    zoneLine: 'rgba(255,244,226,.62)',
-    zoneFill: 'rgba(0,0,0,.1)',
-    surface: 'radial-gradient(ellipse at 50% 40%, #988a77 0%, #85786a 60%, #5d5348 100%)',
-    texture: CARPET,
-    opponentSkips: true,
-  },
-  {
-    id: 'oak-library-table',
-    name: 'Library Table',
-    description: 'Light oak at the public library, quietly. Very quietly.',
-    base: '#9c7442',
-    accent: '#fff0cf',
-    zoneLine: 'rgba(60,34,10,.55)',
-    zoneFill: 'rgba(255,240,210,.1)',
-    surface: `linear-gradient(135deg, rgba(255,255,255,.16) 0%, rgba(255,255,255,0) 40%, rgba(0,0,0,.14) 100%), ${WOOD} center / cover no-repeat, linear-gradient(180deg, #d9b27a 0%, #c79c62 50%, #cfa66d 100%)`,
-    opponentSkips: true,
-  },
 ];
 
 /** An art mat: a card's official artwork printed on black neoprene. */
@@ -372,6 +226,113 @@ export const ART_MAT_CARDS = [
   'Cyber Dragon',
   'Blue-Eyes White Dragon',
 ];
+
+// ---------------------------------------------------------------- theme mats
+// Like the promo mats of 2009–2010: a hero monster's artwork filling one side with the title printed on a colour
+// field (panel), or two monsters facing off on either half with a printed VS band hiding the seam (versus). Each
+// artwork is a whole, untouched picture in its own area, never blended into another.
+
+function themeDef(id: string, name: string, description: string, art: string, t: Theme, extra: Partial<Def> = {}): Def {
+  const base = t.field;
+  return artDef(art, {
+    id,
+    name,
+    description,
+    base,
+    accent: t.ink,
+    surface: neoprene(base, mix(base), '#050507'),
+    printedZones: true,
+    zoneLine: 'rgba(255,255,255,.7)',
+    zoneFill: 'rgba(0,0,0,.22)',
+    edge: t.ink,
+    theme: t,
+    ...extra,
+  });
+}
+
+/** A lighter middle tone for a neoprene gradient. */
+const mix = (hex: string) => {
+  const n = parseInt(hex.slice(1), 16);
+  const up = (v: number) => Math.min(255, Math.round(v * 1.6 + 12));
+  return `#${[(n >> 16) & 255, (n >> 8) & 255, n & 255].map((v) => up(v).toString(16).padStart(2, '0')).join('')}`;
+};
+
+const THEMES: Def[] = [
+  themeDef('theme-light-vs-dark', 'Light vs. Dark', 'Judgment Dragon and Dark Armed Dragon face off across a VS band.', 'Judgment Dragon', {
+    layout: 'versus',
+    art2: 'Dark Armed Dragon',
+    title: 'LIGHT VS. DARK',
+    tagline: 'TWILIGHT · 2010',
+    ink: '#f4dc8c',
+    field: '#2a2008',
+    field2: '#1c0d2e',
+  }),
+  themeDef('theme-warriors-vs-spellcasters', 'Warriors vs. Spellcasters', 'Elemental Hero Stratos against Dark Magician.', 'Elemental Hero Stratos', {
+    layout: 'versus',
+    art2: 'Dark Magician',
+    title: 'WARRIORS VS. SPELLCASTERS',
+    tagline: 'TYPE CLASH',
+    ink: '#ffffff',
+    field: '#0d2347',
+    field2: '#2a0f3d',
+  }),
+  themeDef('theme-blackwings-vs-gladiators', 'Blackwings vs. Gladiators', 'Blackwing Armor Master meets Gladiator Beast Gyzarus.', 'Blackwing Armor Master', {
+    layout: 'versus',
+    art2: 'Gladiator Beast Gyzarus',
+    title: 'BLACKWINGS VS. GLADIATORS',
+    tagline: 'CLASH OF THE FORMAT',
+    ink: '#ff9a7a',
+    field: '#101418',
+    field2: '#3a120a',
+  }),
+  themeDef('theme-monarchs', 'Rulers of the Field', 'Caius and Raiza: the Monarchs on purple, gold title.', 'Caius the Shadow Monarch', {
+    layout: 'versus',
+    art2: 'Raiza the Storm Monarch',
+    title: 'RULERS OF THE FIELD',
+    tagline: 'TRIBUTE SUMMON',
+    ink: '#f2d27a',
+    field: '#1d0f30',
+    field2: '#0b2418',
+  }),
+  themeDef('theme-synchro', 'Synchro Summon', 'Stardust Dragon on the left, the title on a starlit blue field.', 'Stardust Dragon', {
+    layout: 'panel',
+    title: 'SYNCHRO SUMMON',
+    tagline: 'A NEW GENERATION OF DUELING',
+    ink: '#d6ecff',
+    field: '#0a2148',
+  }),
+  themeDef('theme-scarlet', 'Burning Soul', 'Red Dragon Archfiend on a scarlet field.', 'Red Dragon Archfiend', {
+    layout: 'panel',
+    title: 'BURNING SOUL',
+    tagline: 'SYNCHRO SERIES',
+    ink: '#ffcf9e',
+    field: '#3a0806',
+  }),
+  themeDef('theme-machina', 'Machine Uprising', 'Machina Fortress on steel grey, trimmed in teal.', 'Machina Fortress', {
+    layout: 'panel',
+    title: 'MACHINE UPRISING',
+    tagline: 'GADGETS · MACHINA · CYBER',
+    ink: '#7fe3d8',
+    field: '#141c22',
+  }),
+  themeDef('theme-lightsworn', 'Lightsworn Dawn', 'Celestia over a white-gold field.', 'Celestia, Lightsworn Angel', {
+    layout: 'panel',
+    title: 'LIGHTSWORN DAWN',
+    tagline: 'SEND · MILL · JUDGE',
+    ink: '#fff1c4',
+    field: '#3a2c0a',
+  }),
+  themeDef('theme-undead', 'Undead Rising', 'Zombie Master on a sickly green field.', 'Zombie Master', {
+    layout: 'panel',
+    title: 'UNDEAD RISING',
+    tagline: 'THE GRAVE IS NOT THE END',
+    ink: '#c9f29a',
+    field: '#0d1f0c',
+  }),
+];
+
+/** Theme mats offered in the picker (after the art mats). */
+export const THEME_MAT_IDS = THEMES.map((d) => d.id);
 
 // ---------------------------------------------------------------- prestige mats
 // Six tournament mats earned by playing the big events (unlock rules: src/events/matUnlocks.ts). Each is an art mat
@@ -492,6 +453,19 @@ const LEGACY: Record<string, string> = {
   'dad-dark-armed': artMatId('Dark Armed Dragon'),
   'dad-thought-ruler': artMatId('Thought Ruler Archfiend'),
   'dad-teleport': artMatId('Krebons'),
+  // everyday surfaces tried briefly and withdrawn
+  'neo-purple': 'neo-navy',
+  'neo-white': 'tournament-black',
+  'mouse-pad': 'tournament-black',
+  'notebook-graph': 'starter-game-mat',
+  'beach-towel': 'green-felt',
+  'kitchen-gingham': 'neo-red',
+  'cafeteria-table': 'walnut-table',
+  'convention-table': 'tournament-black',
+  'shop-counter': 'neo-navy',
+  'cardboard-box': 'walnut-table',
+  'living-room-carpet': 'walnut-table',
+  'oak-library-table': 'walnut-table',
 };
 
 // ---------------------------------------------------------------- building
@@ -502,7 +476,48 @@ function artUrl(card: string | undefined): string | undefined {
   return cachedOfficialImage(card)?.art;
 }
 
+/** A theme mat's printed design: title, tagline, trim, and (versus) the VS band over the seam. */
+function themeLayers(d: Def, t: Theme): string[] {
+  const out: string[] = [];
+  const esc = (x: string) => x.replace(/&/g, '&amp;').replace(/</g, '&lt;');
+  // sized for the widest fallback face (Arial Black) where Impact isn't installed, so a long title is never clipped
+  const titleW = Math.max(400, t.title.length * 44);
+  // title block: wordmark with a dark outline so it reads over the art, and the tagline under a thin rule
+  // versus mats centre the title over the band; panels set it on the colour field to the right
+  const mid = t.layout === 'versus';
+  const tx = mid ? titleW / 2 : titleW - 4;
+  const anchor = mid ? 'middle' : 'end';
+  const ruleW = Math.min(titleW - 8, t.tagline.length * 13 + 40) - 4;
+  const ruleX = mid ? (titleW - ruleW) / 2 : titleW - 4 - ruleW;
+  const title = svgUri(
+    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${titleW} 92"><text x="${tx}" y="52" text-anchor="${anchor}" font-family="Impact, Haettenschweiler, 'Arial Narrow Bold', Arial Black, sans-serif" font-style="italic" font-size="52" letter-spacing="2" fill="${t.ink}" stroke="#000" stroke-opacity=".55" stroke-width="3" paint-order="stroke">${esc(t.title)}</text><rect x="${ruleX}" y="62" width="${ruleW}" height="2" fill="${t.ink}" fill-opacity=".7"/><text x="${tx}" y="86" text-anchor="${anchor}" font-family="Arial Narrow, Arial, Helvetica, sans-serif" font-weight="700" font-size="17" letter-spacing="4" fill="${t.ink}" fill-opacity=".9">${esc(t.tagline)}</text></svg>`,
+  );
+  // printed below the zones, in the strip a duel leaves free (above them on the opponent's turned-round half)
+  out.push(`${title} ${mid ? 'center' : 'right 3.5%'} bottom 4.5% / auto 13% no-repeat`);
+  // printed double trim just inside the stitched edge
+  out.push(
+    `${svgUri(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 500" preserveAspectRatio="none"><g fill="none" stroke="${t.ink}" vector-effect="non-scaling-stroke"><rect x="14" y="14" width="972" height="472" stroke-opacity=".55" stroke-width="2" vector-effect="non-scaling-stroke"/><rect x="22" y="22" width="956" height="456" stroke-opacity=".25" stroke-width="1" vector-effect="non-scaling-stroke"/></g></svg>`)} center / 100% 100% no-repeat`,
+  );
+  if (t.layout === 'versus') {
+    // the VS badge, then the slanted band that hides where the two artworks meet
+    out.push(
+      `${svgUri(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120"><circle cx="60" cy="60" r="50" fill="#0b0b0e" stroke="${t.ink}" stroke-width="5"/><text x="60" y="78" text-anchor="middle" font-family="Impact, 'Arial Black', sans-serif" font-style="italic" font-size="52" fill="${t.ink}">VS</text></svg>`)} center / auto 26% no-repeat`,
+    );
+    out.push(
+      `${svgUri(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 500" preserveAspectRatio="none"><polygon points="455,0 545,0 525,500 435,500" fill="#08080b" fill-opacity=".92"/><polygon points="447,0 455,0 435,500 427,500" fill="${t.ink}" fill-opacity=".85"/><polygon points="545,0 553,0 533,500 525,500" fill="${t.ink}" fill-opacity=".85"/></svg>`)} center / 100% 100% no-repeat`,
+    );
+  } else {
+    // the hero artwork on the left fades into the colour field that carries the title
+    out.push(`linear-gradient(90deg, rgba(0,0,0,0) 0%, rgba(0,0,0,0) 38%, ${d.base} 60%, ${d.base} 100%)`);
+    out.push(
+      `${svgUri(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 200"><g fill="${t.ink}">${[...Array(28)].map((_, i) => `<circle cx="${(i * 137) % 400}" cy="${(i * 71) % 200}" r="${(i % 3) * 0.6 + 0.6}" fill-opacity="${0.15 + (i % 4) * 0.08}"/>`).join('')}</g></svg>`)} right 0 top 0 / 50% 100% no-repeat`,
+    );
+  }
+  return out;
+}
+
 function cssOf(d: Def): string {
+  if (d.theme) return themeCss(d, d.theme);
   const layers: string[] = [];
   if (d.texture) layers.push(d.texture);
   layers.push(LIGHT);
@@ -511,6 +526,25 @@ function cssOf(d: Def): string {
   // A mat half is about twice as wide as the (square) artwork, so cover crops its top and bottom. Anchor near the
   // top, where card art keeps the head and face, instead of the middle (which cut Judgment Dragon's head off).
   if (url) layers.push(ART_SCRIM, `url("${url}") ${ART_FOCUS} / cover no-repeat`);
+  layers.push(d.surface);
+  return layers.join(', ');
+}
+
+function themeCss(d: Def, t: Theme): string {
+  const layers: string[] = [];
+  if (d.texture) layers.push(d.texture);
+  layers.push(LIGHT);
+  layers.push(...themeLayers(d, t));
+  const a = artUrl(d.art);
+  const b = t.layout === 'versus' ? artUrl(t.art2) : undefined;
+  if (a || b) layers.push(ART_SCRIM);
+  if (t.layout === 'versus') {
+    // each monster fills its own half, full width of the half, cropped at the bottom rather than squeezed
+    if (a) layers.push(`url("${a}") left ${ART_FOCUS.split(' ')[1]} / 50% auto no-repeat`);
+    if (b) layers.push(`url("${b}") right ${ART_FOCUS.split(' ')[1]} / 50% auto no-repeat`);
+    // the two halves' own colours (seen where an artwork is missing, or above and below it on a tall mat)
+    layers.push(`linear-gradient(90deg, ${t.field} 0%, ${t.field} 50%, ${t.field2 ?? t.field} 50%, ${t.field2 ?? t.field} 100%)`);
+  } else if (a) layers.push(`url("${a}") left ${ART_FOCUS.split(' ')[1]} / 60% auto no-repeat`);
   layers.push(d.surface);
   return layers.join(', ');
 }
@@ -526,6 +560,7 @@ function build(d: Def): Playmat {
     zoneFill: d.zoneFill,
     printedZones: d.printedZones,
     art: d.art,
+    art2: d.theme?.art2,
     edge: d.edge,
     opponentSkips: d.opponentSkips,
     get css() {
@@ -536,8 +571,8 @@ function build(d: Def): Playmat {
 
 export const CUSTOM_MAT_ID = 'custom';
 
-/** Every offered mat: plain surfaces, the art mats, then the six event mats. */
-export const PLAYMATS: Playmat[] = [...PLAIN, ...ART_MAT_CARDS.map((c) => artDef(c)), ...PRESTIGE].map(build);
+/** Every offered mat: plain surfaces, the art mats, the theme mats, then the six event mats. */
+export const PLAYMATS: Playmat[] = [...PLAIN, ...ART_MAT_CARDS.map((c) => artDef(c)), ...THEMES, ...PRESTIGE].map(build);
 
 const artCache = new Map<string, Playmat>();
 
@@ -560,9 +595,11 @@ export function playmatById(id: string): Playmat {
 
 /** Once an art mat's artwork is looked up, paint it again (if the element still shows that mat). */
 function whenArtKnown(el: HTMLElement, id: string, m: Playmat, paint: () => void) {
-  if (!m.art || !officialArtEnabled() || cachedOfficialImage(m.art) !== undefined) return;
-  void getOfficialImage(m.art).then((img) => {
-    if (img && el.dataset.playmat === m.id && el.dataset.playmatReq === id) paint();
+  if (!officialArtEnabled()) return;
+  const pending = [m.art, m.art2].filter((c): c is string => !!c && cachedOfficialImage(c) === undefined);
+  if (!pending.length) return;
+  void Promise.all(pending.map((c) => getOfficialImage(c))).then((imgs) => {
+    if (imgs.some(Boolean) && el.dataset.playmat === m.id && el.dataset.playmatReq === id) paint();
   });
 }
 
