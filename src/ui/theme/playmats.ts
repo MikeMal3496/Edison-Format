@@ -2,8 +2,8 @@
 // felt and a kitchen table, and card-art mats (the official card artwork printed on neoprene, the way prize mats
 // and most players' own mats looked). Nothing here is drawn: surfaces are material textures, and every picture is
 // the card's official artwork (YGOPRODeck, the same source as the card images; see ../cards/officialArt.ts).
-// Theme mats follow the layouts of the official promo mats of the day: one hero artwork on a colour field, or
-// two monsters side by side, each filling its own half. They are original designs (no real product's logo or name).
+// Theme mats follow the two-monster official promo mats of the day: two monsters side by side, each filling its
+// own half. They are original designs (no real product's logo or name).
 // When the artwork can't load (offline before it was ever cached, or official images turned off) an art mat
 // shows as plain neoprene in its base colour, with its event print and stitched edge.
 import { cachedOfficialImage, getOfficialImage, officialArtEnabled } from '../cards/officialArt';
@@ -25,7 +25,7 @@ export interface Playmat {
   printedZones?: boolean;
   /** Card whose official artwork is printed on the mat. */
   art?: string;
-  /** A theme mat's second card (the right-hand monster of a pair mat). */
+  /** A theme mat's second card (the right-hand monster). */
   art2?: string;
   /** Colour of the stitched edge. */
   edge?: string;
@@ -82,18 +82,17 @@ interface Def {
   print?: string;
   edge?: string;
   opponentSkips?: boolean;
-  /** Theme mats: how the artwork is laid out, the second card and the design colours. */
+  /** Theme mats: the second card and the design colours. */
   theme?: Theme;
 }
 
 interface Theme {
-  layout: 'panel' | 'pair';
-  /** Right-hand card of a pair mat. */
-  art2?: string;
-  /** Trim / seam colour, and the colour field the artwork fades into (the right side of a pair mat). */
+  /** Right-hand card (the left one is the mat's art). */
+  art2: string;
+  /** Trim / seam colour, and the colours of the left and right halves (seen where an artwork doesn't reach). */
   ink: string;
   field: string;
-  field2?: string;
+  field2: string;
 }
 
 const neoprene = (base: string, mid: string, dark: string) => `radial-gradient(ellipse at 50% 45%, ${mid} 0%, ${base} 60%, ${dark} 100%)`;
@@ -224,9 +223,8 @@ export const ART_MAT_CARDS = [
 ];
 
 // ---------------------------------------------------------------- theme mats
-// Like the promo mats of 2009–2010: a hero monster's artwork filling one side and fading into a colour
-// field (panel), or two monsters side by side, each filling its own half and meeting at a thin seam (pair). Each
-// artwork is a whole, untouched picture in its own area, never blended into another.
+// Like the two-monster promo mats of 2009–2010: two monsters side by side, each filling its own half and meeting
+// at a thin seam. Each artwork is a whole, untouched picture in its own area, never blended into another.
 
 function themeDef(id: string, name: string, description: string, art: string, t: Theme, extra: Partial<Def> = {}): Def {
   const base = t.field;
@@ -255,57 +253,28 @@ const mix = (hex: string) => {
 
 const THEMES: Def[] = [
   themeDef('theme-light-vs-dark', 'Light vs. Dark', 'Judgment Dragon and Dark Armed Dragon side by side.', 'Judgment Dragon', {
-    layout: 'pair',
     art2: 'Dark Armed Dragon',
     ink: '#f4dc8c',
     field: '#2a2008',
     field2: '#1c0d2e',
   }),
   themeDef('theme-warriors-vs-spellcasters', 'Warriors vs. Spellcasters', 'Elemental Hero Stratos and Dark Magician side by side.', 'Elemental Hero Stratos', {
-    layout: 'pair',
     art2: 'Dark Magician',
     ink: '#ffffff',
     field: '#0d2347',
     field2: '#2a0f3d',
   }),
   themeDef('theme-blackwings-vs-gladiators', 'Blackwings vs. Gladiators', 'Blackwing Armor Master and Gladiator Beast Gyzarus side by side.', 'Blackwing Armor Master', {
-    layout: 'pair',
     art2: 'Gladiator Beast Gyzarus',
     ink: '#ff9a7a',
     field: '#101418',
     field2: '#3a120a',
   }),
   themeDef('theme-monarchs', 'Rulers of the Field', 'Caius and Raiza side by side, gold trim.', 'Caius the Shadow Monarch', {
-    layout: 'pair',
     art2: 'Raiza the Storm Monarch',
     ink: '#f2d27a',
     field: '#1d0f30',
     field2: '#0b2418',
-  }),
-  themeDef('theme-synchro', 'Synchro Summon', 'Stardust Dragon on the left, fading into a starlit blue field.', 'Stardust Dragon', {
-    layout: 'panel',
-    ink: '#d6ecff',
-    field: '#0a2148',
-  }),
-  themeDef('theme-scarlet', 'Burning Soul', 'Red Dragon Archfiend on a scarlet field.', 'Red Dragon Archfiend', {
-    layout: 'panel',
-    ink: '#ffcf9e',
-    field: '#3a0806',
-  }),
-  themeDef('theme-machina', 'Machine Uprising', 'Machina Fortress on steel grey, trimmed in teal.', 'Machina Fortress', {
-    layout: 'panel',
-    ink: '#7fe3d8',
-    field: '#141c22',
-  }),
-  themeDef('theme-lightsworn', 'Lightsworn Dawn', 'Celestia over a white-gold field.', 'Celestia, Lightsworn Angel', {
-    layout: 'panel',
-    ink: '#fff1c4',
-    field: '#3a2c0a',
-  }),
-  themeDef('theme-undead', 'Undead Rising', 'Zombie Master on a sickly green field.', 'Zombie Master', {
-    layout: 'panel',
-    ink: '#c9f29a',
-    field: '#0d1f0c',
   }),
 ];
 
@@ -444,6 +413,12 @@ const LEGACY: Record<string, string> = {
   'cardboard-box': 'walnut-table',
   'living-room-carpet': 'walnut-table',
   'oak-library-table': 'walnut-table',
+  // single-artwork theme mats, withdrawn: each becomes its card's art mat
+  'theme-synchro': artMatId('Stardust Dragon'),
+  'theme-scarlet': artMatId('Red Dragon Archfiend'),
+  'theme-machina': artMatId('Machina Fortress'),
+  'theme-lightsworn': artMatId('Celestia, Lightsworn Angel'),
+  'theme-undead': artMatId('Zombie Master'),
 };
 
 // ---------------------------------------------------------------- building
@@ -454,23 +429,15 @@ function artUrl(card: string | undefined): string | undefined {
   return cachedOfficialImage(card)?.art;
 }
 
-/** A theme mat's printed design: trim, and (pair) the seam between the two artworks. No text is printed. */
-function themeLayers(d: Def, t: Theme): string[] {
+/** A theme mat's printed design: the trim and the seam between the two artworks. No text is printed. */
+function themeLayers(t: Theme): string[] {
   const out: string[] = [];
   // printed double trim just inside the stitched edge
   out.push(
     `${svgUri(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 500" preserveAspectRatio="none"><g fill="none" stroke="${t.ink}" vector-effect="non-scaling-stroke"><rect x="14" y="14" width="972" height="472" stroke-opacity=".55" stroke-width="2" vector-effect="non-scaling-stroke"/><rect x="22" y="22" width="956" height="456" stroke-opacity=".25" stroke-width="1" vector-effect="non-scaling-stroke"/></g></svg>`)} center / 100% 100% no-repeat`,
   );
-  if (t.layout === 'pair') {
-    // the two artworks meet at a straight, thin printed seam
-    out.push(`linear-gradient(90deg, transparent calc(50% - 1px), ${t.ink} calc(50% - 1px), ${t.ink} calc(50% + 1px), transparent calc(50% + 1px))`);
-  } else {
-    // the hero artwork on the left fades into the theme's colour field
-    out.push(`linear-gradient(90deg, rgba(0,0,0,0) 0%, rgba(0,0,0,0) 38%, ${d.base} 60%, ${d.base} 100%)`);
-    out.push(
-      `${svgUri(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 200"><g fill="${t.ink}">${[...Array(28)].map((_, i) => `<circle cx="${(i * 137) % 400}" cy="${(i * 71) % 200}" r="${(i % 3) * 0.6 + 0.6}" fill-opacity="${0.15 + (i % 4) * 0.08}"/>`).join('')}</g></svg>`)} right 0 top 0 / 50% 100% no-repeat`,
-    );
-  }
+  // the two artworks meet at a straight, thin printed seam
+  out.push(`linear-gradient(90deg, transparent calc(50% - 1px), ${t.ink} calc(50% - 1px), ${t.ink} calc(50% + 1px), transparent calc(50% + 1px))`);
   return out;
 }
 
@@ -492,17 +459,15 @@ function themeCss(d: Def, t: Theme): string {
   const layers: string[] = [];
   if (d.texture) layers.push(d.texture);
   layers.push(LIGHT);
-  layers.push(...themeLayers(d, t));
+  layers.push(...themeLayers(t));
   const a = artUrl(d.art);
-  const b = t.layout === 'pair' ? artUrl(t.art2) : undefined;
+  const b = artUrl(t.art2);
   if (a || b) layers.push(ART_SCRIM);
-  if (t.layout === 'pair') {
-    // each monster fills its own half, full width of the half, cropped at the bottom rather than squeezed
-    if (a) layers.push(`url("${a}") left ${ART_FOCUS.split(' ')[1]} / 50% auto no-repeat`);
-    if (b) layers.push(`url("${b}") right ${ART_FOCUS.split(' ')[1]} / 50% auto no-repeat`);
-    // the two halves' own colours (seen where an artwork is missing, or above and below it on a tall mat)
-    layers.push(`linear-gradient(90deg, ${t.field} 0%, ${t.field} 50%, ${t.field2 ?? t.field} 50%, ${t.field2 ?? t.field} 100%)`);
-  } else if (a) layers.push(`url("${a}") left ${ART_FOCUS.split(' ')[1]} / 60% auto no-repeat`);
+  // each monster fills its own half, full width of the half, cropped at the bottom rather than squeezed
+  if (a) layers.push(`url("${a}") left ${ART_FOCUS.split(' ')[1]} / 50% auto no-repeat`);
+  if (b) layers.push(`url("${b}") right ${ART_FOCUS.split(' ')[1]} / 50% auto no-repeat`);
+  // the two halves' own colours (seen where an artwork is missing, or above and below it on a tall mat)
+  layers.push(`linear-gradient(90deg, ${t.field} 0%, ${t.field} 50%, ${t.field2} 50%, ${t.field2} 100%)`);
   layers.push(d.surface);
   return layers.join(', ');
 }

@@ -40,15 +40,15 @@ for (const id of PRESTIGE_MAT_IDS) {
   check(open === close, `${id}: balanced tags (${open} open, ${close} close)`);
   check(!/NaN|undefined/.test(m.css), `${id}: no NaN/undefined in the css`);
 }
-check(PLAYMATS.length === 43, `43 mats offered (got ${PLAYMATS.length})`);
+check(PLAYMATS.length === 38, `38 mats offered (got ${PLAYMATS.length})`);
 // theme mats: original designs in the layout of the 2009–2010 promo mats. Each has a printed trim and no text, uses
 // artwork of cards in the pool, and a pair mat shows two monsters side by side, each in its own half, with a clean seam and no VS badge
-check(THEME_MAT_IDS.length === 9, `9 theme mats (got ${THEME_MAT_IDS.length})`);
+check(THEME_MAT_IDS.length === 4, `4 theme mats (got ${THEME_MAT_IDS.length})`);
 for (const id of THEME_MAT_IDS) {
   const m = playmatById(id);
   check(m.id === id && PLAYMATS.includes(m), `${id}: offered`);
   check(!!m.art && cardNames.has(m.art), `${id}: hero art ${m.art} is in the card pool`);
-  if (m.art2) check(cardNames.has(m.art2), `${id}: second art ${m.art2} is in the card pool`);
+  check(!!m.art2 && cardNames.has(m.art2), `${id}: second art ${m.art2} is in the card pool`);
   check(m.printedZones === true, `${id}: printed zones`);
   const svgs = [...m.css.matchAll(/data:image\/svg\+xml;utf8,([^"]*)"\)/g)].map((x) => decodeURIComponent(x[1]));
   for (const svg of svgs) check(svg.startsWith('<svg') && svg.endsWith('</svg>'), `${id}: well-formed svg layer`);
@@ -58,10 +58,13 @@ for (const id of THEME_MAT_IDS) {
   check(!(PRESTIGE_MAT_IDS as readonly string[]).includes(id), `${id}: not locked`);
 }
 const versus = THEME_MAT_IDS.map(playmatById).filter((m) => m.art2);
-check(versus.length === 4, `4 pair mats (got ${versus.length})`);
+check(versus.length === THEME_MAT_IDS.length, `every theme mat pairs two monsters (got ${versus.length})`);
 for (const m of versus) check(m.art2 !== m.art, `${m.id}: two different monsters`);
 for (const m of versus) check(![...m.css.matchAll(/data:image\/svg\+xml;utf8,([^"]*)"\)/g)].some((x) => decodeURIComponent(x[1]).includes('>VS</text>')), `${m.id}: no VS badge`);
 for (const m of versus) check(m.css.includes('calc(50% - 1px)'), `${m.id}: thin seam at the middle`);
+// withdrawn single-artwork theme mats load as their card's art mat
+for (const [id, card] of [['theme-synchro', 'Stardust Dragon'], ['theme-scarlet', 'Red Dragon Archfiend'], ['theme-machina', 'Machina Fortress'], ['theme-lightsworn', 'Celestia, Lightsworn Angel'], ['theme-undead', 'Zombie Master']])
+  check(playmatById(id).id === artMatId(card), `legacy ${id}: ${card} art mat`);
 // withdrawn everyday surfaces still load, as the closest plain mat
 for (const id of ['neo-purple', 'mouse-pad', 'notebook-graph', 'cafeteria-table', 'shop-counter', 'oak-library-table']) check(!playmatById(id).art && playmatById(id).id !== id, `legacy ${id}: a plain mat`);
 const tableMats = PLAYMATS.filter((m) => m.opponentSkips).map((m) => m.id);
