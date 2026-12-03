@@ -111,7 +111,11 @@ export function parseRefKey(k: string): DeckRef | null {
   return { kind, id: k.slice(i + 1) };
 }
 
+// Premade lists never change while the app runs, so each one is checked once, not on every deck picker.
+const premadeProblems = new Map<string, string[]>();
 export function premadeInfo(d: DeckDef): DeckInfo {
+  let problems = premadeProblems.get(d.id);
+  if (!problems) premadeProblems.set(d.id, (problems = validateDeck(d)));
   return {
     ref: { kind: 'premade', id: d.id },
     key: `premade:${d.id}`,
@@ -123,7 +127,7 @@ export function premadeInfo(d: DeckDef): DeckInfo {
     main: d.main,
     extra: d.extra,
     side: d.side ?? [],
-    problems: validateDeck(d),
+    problems,
   };
 }
 

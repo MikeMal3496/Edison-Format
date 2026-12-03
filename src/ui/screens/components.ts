@@ -186,15 +186,47 @@ export function artInto(el: HTMLElement, cardName: string | undefined) {
 /** A square of deck artwork (falls back to the deck colour). */
 export function deckArt(d: DeckInfo | null, cls = 'deck-art') {
   const el = h('span', { class: cls, style: d ? { '--deck': d.color } : undefined, 'aria-hidden': 'true' });
-  if (d) artInto(el, signatureCard(d));
+  if (d) lazyArt(el, () => signatureCard(d));
   return el;
+}
+
+// Deck pickers hold 100+ boxes: only look up and decode a deck's artwork once its box is near the screen
+// (the deck colour shows until then), so opening a picker doesn't fetch and decode every deck's art at once.
+const pendingArt = new WeakMap<Element, () => string | undefined>();
+let artObserver: IntersectionObserver | null | undefined;
+function lazyArt(el: HTMLElement, name: () => string | undefined) {
+  if (artObserver === undefined)
+    artObserver =
+      typeof IntersectionObserver === 'function'
+        ? new IntersectionObserver(
+            (entries) => {
+              for (const e of entries) {
+                if (!e.isIntersecting) continue;
+                const get = pendingArt.get(e.target);
+                artObserver!.unobserve(e.target);
+                pendingArt.delete(e.target);
+                if (get) artInto(e.target as HTMLElement, get());
+              }
+            },
+            { rootMargin: '300px' },
+          )
+        : null;
+  if (!artObserver) {
+    artInto(el, name());
+    return;
+  }
+  pendingArt.set(el, name);
+  artObserver.observe(el);
 }
 
 type DeckEvent = NonNullable<(typeof PREMADE_DECKS)[number]['event']>;
 
 /** The tournament a premade decklist placed at, if it is a historical list. */
+let eventById: Map<string, DeckEvent | undefined> | undefined;
 export function deckEvent(d: Pick<DeckInfo, 'ref'>): DeckEvent | undefined {
-  return d.ref.kind === 'premade' ? PREMADE_DECKS.find((x) => x.id === d.ref.id)?.event : undefined;
+  if (d.ref.kind !== 'premade') return undefined;
+  eventById ??= new Map(PREMADE_DECKS.map((x) => [x.id, x.event]));
+  return eventById.get(d.ref.id);
 }
 
 /** "SJC Edison · Apr 2010" */

@@ -241,7 +241,12 @@ export class BoardView {
     this.stage.classList.toggle('stage--tall', tallPhone);
     const botRes = tallPhone ? this.handScale * handRow : 1.08 * cw * RATIO * 0.76;
     const free = r.height - topRes - botRes - boardH;
-    s.setProperty('--board-top', `${Math.max(0, topRes + free * 0.45).toFixed(1)}px`);
+    const boardTop = Math.max(0, topRes + free * 0.45);
+    s.setProperty('--board-top', `${boardTop.toFixed(1)}px`);
+    // The opponent's mat runs on above their zones toward their edge of the table, but never past the top of the
+    // play area: on tall phones it used to cover the opponent's name and LP bar.
+    const matExt = cw * gapK * 1.4 + cw * RATIO * 1.03 * 0.9;
+    s.setProperty('--opp-mat-ext', `${Math.max(0, Math.min(matExt, boardTop - 2)).toFixed(1)}px`);
     this.stage.classList.toggle('stage--compact', compact);
     this.fanHands();
     this.onLayout?.();

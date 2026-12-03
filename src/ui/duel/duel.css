@@ -1432,7 +1432,7 @@
 /* A real mat is bigger than its zones: each mat runs on toward its player's edge of the table, where the
    deck box and hand sit. (The box keeps its place when rotated, so the opponent's mat grows at the top.) */
 .mats-split .side-me::before { bottom: calc(var(--gap) * -1.4 - var(--zh) * 0.9); }
-.mats-split .side-opp::before { top: calc(var(--gap) * -1.4 - var(--zh) * 0.9); }
+.mats-split .side-opp::before { top: calc(var(--opp-mat-ext, calc(var(--gap) * 1.4 + var(--zh) * 0.9)) * -1); }
 .mats-split .midline-glow { display: none; }
 /* Wide boards show the banished pile beside the grid: the mat extends to cover it. */
 /* Both mats extend on both sides so they stay lined up with each other. */
@@ -2983,23 +2983,14 @@
 .stage--compact .dc.is-def .st-atk { font-size: 0.72em; font-weight: 700; opacity: 0.7; }
 .stage--compact .st-sep { margin: 0 1px; }
 
-/* Your hand while you choose a play: cards you can use stand up and glow; the rest step back. */
-.duel-root.awaiting-action .hand-me .dc:not(.can-act) .yc { filter: brightness(0.6) saturate(0.6); }
+/* Your hand while you choose a play: cards you can use sit a little higher with a thin warm edge, the rest are
+   slightly dimmer. No glow or pulse: in Main Phase nearly every card is playable, and a glowing hand was noise. */
+.duel-root.awaiting-action .hand-me .dc:not(.can-act) .yc { filter: brightness(0.8) saturate(0.85); }
 .duel-root.awaiting-action .hand-me .dc.can-act {
-  translate: 0 calc(var(--hw) * -0.1);
+  translate: 0 calc(var(--hw) * -0.05);
   transition: transform calc(200ms * var(--sp)) var(--ef-ease-out), translate calc(240ms * var(--sp)) var(--ease-spring, var(--ef-ease-out));
 }
-.duel-root.awaiting-action .hand-me .dc.can-act .yc {
-  box-shadow: 0 0 0 2px #f1dca0, 0 0 14px 2px rgba(241, 220, 160, 0.45), 0 10px 22px rgba(0, 0, 0, 0.6);
-  animation: handReady 2.4s ease-in-out infinite;
-}
+.duel-root.awaiting-action .hand-me .dc.can-act .yc { box-shadow: 0 0 0 1.5px rgba(241, 220, 160, 0.75), 0 10px 22px rgba(0, 0, 0, 0.6); }
 .duel-root.awaiting-action .hand-me .dc.can-act .dc-fx::before { display: none; }
-@keyframes handReady {
-  50% { box-shadow: 0 0 0 2px #f8e7b6, 0 0 22px 5px rgba(241, 220, 160, 0.6), 0 10px 22px rgba(0, 0, 0, 0.6); }
-}
-/* Cards on the field you can use: the same warm ring, so "can I do something?" has one answer everywhere. */
-.duel-root.awaiting-action .side .dc.can-act .yc { box-shadow: 0 0 0 2px #f1dca0, 0 0 12px 2px rgba(241, 220, 160, 0.4); }
-
-@media (prefers-reduced-motion: reduce) {
-  .duel-root.awaiting-action .hand-me .dc.can-act .yc { animation: none; }
-}
+/* Cards on the field you can use: the same thin warm edge. */
+.duel-root.awaiting-action .side .dc.can-act .yc { box-shadow: 0 0 0 1.5px rgba(241, 220, 160, 0.75); }
