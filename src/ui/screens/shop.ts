@@ -27,7 +27,7 @@ import { findCard } from '../../cards';
 import { shopById } from '../../locals/shops';
 import { zoomCard } from '../cards/zoom';
 import { haptic } from '../haptics';
-import { dpChip, fmtDP, foilCard, rarityPill } from './collectionUi';
+import { dpChip, fmtDP, foilCard, rarityPill, sleeved } from './collectionUi';
 import { button, confirmDialog, h, icon, segmented, toast } from './dom';
 import { avatar } from './locals';
 import { coverStyle, regularBinder } from '../theme/binders';
@@ -146,6 +146,14 @@ export function shopScreen(params: Params): Screen {
       h('div', null, h('b', null, SHOP.where), h('div', { class: 'sh-muted' }, `Foils are in the case while they last. New stock arrives Friday (in ${daysToRestock()} day${daysToRestock() === 1 ? '' : 's'}). Commons and cheap rares are always in the bulk box.`)),
     );
     const feat = featured(10);
+    // the glass case: the five dearest on the top shelf, the next five below, each on a little stand
+    const shelf = (row: Listing[], top: boolean) =>
+      h(
+        'div',
+        { class: ['sh-shelf', top && 'sh-shelf--top'] },
+        h('div', { class: 'sh-shelf-row' }, row.map((l) => caseCard(l))),
+        h('div', { class: 'sh-shelf-glass', 'aria-hidden': 'true' }),
+      );
     const featRow = feat.length
       ? h(
           'section',
@@ -153,16 +161,11 @@ export function shopScreen(params: Params): Screen {
           h('h2', { class: 'sh-h' }, 'In the case this week'),
           h(
             'div',
-            { class: 'sh-feat-row' },
-            feat.map((l) =>
-              h(
-                'button',
-                { type: 'button', class: 'sh-feat-card', 'aria-label': `${l.name}, ${RARITY_NAMES[l.rarity]}, ${fmtDP(l.price)}`, onclick: (e: MouseEvent) => void buy(l, e.currentTarget as Element) },
-                foilCard(l.name, l.rarity, { lazy: true }),
-                h('div', { class: 'sh-feat-price' }, rarityPill(l.rarity), h('b', null, fmtDP(l.price))),
-                h('div', { class: 'sh-feat-stock' }, l.stock === 1 ? 'Last one' : `${l.stock} in the case`),
-              ),
-            ),
+            { class: 'sh-case' },
+            h('div', { class: 'sh-case-light', 'aria-hidden': 'true' }),
+            shelf(feat.slice(0, 5), true),
+            feat.length > 5 ? shelf(feat.slice(5), false) : null,
+            h('div', { class: 'sh-case-glare', 'aria-hidden': 'true' }),
           ),
         )
       : null;
@@ -211,6 +214,29 @@ export function shopScreen(params: Params): Screen {
       paged(list, names, (n) => buyRow(n, needs?.get(n)), empty);
     }
     fill();
+  }
+
+  /** One card in the case: sleeved, on a stand, with the shop's hand-written price sticker. */
+  function caseCard(l: Listing) {
+    const was = price(l.name, l.rarity, marketWeek() - 1);
+    // the old price stays on the sticker, crossed out, when it moved by 5% or more since last week
+    const moved = was && Math.abs(l.price - was) / was >= 0.05;
+    return h(
+      'button',
+      { type: 'button', class: 'sh-feat-card', 'aria-label': `${l.name}, ${RARITY_NAMES[l.rarity]}, ${fmtDP(l.price)}${moved ? `, was ${fmtDP(was)}` : ''}`, onclick: (e: MouseEvent) => void buy(l, e.currentTarget as Element) },
+      h(
+        'div',
+        { class: 'sh-stand' },
+        sleeved(foilCard(l.name, l.rarity, { lazy: true }), l.rarity),
+        h(
+          'span',
+          { class: ['sh-sticker', l.price > was && 'is-up', l.price < was && 'is-down'], 'aria-hidden': 'true' },
+          moved ? h('s', null, was.toLocaleString('en-US')) : null,
+          h('b', null, l.price.toLocaleString('en-US')),
+        ),
+      ),
+      h('div', { class: 'sh-feat-price' }, rarityPill(l.rarity), h('span', { class: 'sh-feat-stock' }, l.stock === 1 ? 'Last one' : `${l.stock} in the case`)),
+    );
   }
 
   function buyRow(name: string, need?: number) {

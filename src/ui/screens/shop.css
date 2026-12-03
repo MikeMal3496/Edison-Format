@@ -49,48 +49,223 @@
   margin-top: 4px;
 }
 
-/* the case: a horizontal row of foils */
+/* the case: a glass counter case with a strip light, two shelves of cards on stands, and glare across the glass */
 .sh-feat {
   min-width: 0;
 }
-.sh-feat-row {
+.sh-case {
+  position: relative;
+  overflow: hidden;
+  border-radius: 10px;
+  padding: 14px 0 6px;
+  /* brushed-aluminium frame around a dark felt back */
+  border: 5px solid #8d9096;
+  border-image: linear-gradient(160deg, #d4d6da, #8d9096 35%, #5d6066 70%, #b8bbc0) 1;
+  background:
+    radial-gradient(ellipse at 50% -10%, rgba(255, 244, 214, 0.22), transparent 60%),
+    repeating-linear-gradient(0deg, rgba(255, 255, 255, 0.015) 0 1px, transparent 1px 3px),
+    linear-gradient(180deg, #1d1a17, #0f0d0c);
+  box-shadow: inset 0 0 30px rgba(0, 0, 0, 0.7), 0 8px 22px rgba(0, 0, 0, 0.4);
+}
+/* the strip light along the top */
+.sh-case-light {
+  position: absolute;
+  top: 0;
+  left: 6%;
+  right: 6%;
+  height: 4px;
+  border-radius: 0 0 4px 4px;
+  background: linear-gradient(90deg, rgba(255, 246, 220, 0.4), #fff8e6 20%, #fff8e6 80%, rgba(255, 246, 220, 0.4));
+  box-shadow: 0 0 14px 3px rgba(255, 240, 200, 0.45);
+}
+.sh-shelf {
+  position: relative;
+}
+.sh-shelf-row {
+  position: relative;
+  z-index: 1;
   display: flex;
-  gap: 12px;
+  gap: 14px;
   overflow-x: auto;
-  margin: 0 calc(-1 * var(--gutter, 16px));
-  padding: 4px var(--gutter, 16px) 8px;
+  padding: 6px 14px 14px;
   scroll-snap-type: x proximity;
+  scrollbar-width: none;
   -webkit-overflow-scrolling: touch;
+}
+.sh-shelf-row::-webkit-scrollbar { display: none; }
+/* the glass shelf the stands sit on: a thin bright front edge with its reflection underneath */
+.sh-shelf-glass {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 34px;
+  height: 9px;
+  background: linear-gradient(180deg, rgba(190, 230, 225, 0.2), rgba(150, 200, 195, 0.08));
+  border-bottom: 1.5px solid rgba(200, 240, 235, 0.55);
+  box-shadow: 0 6px 12px rgba(0, 0, 0, 0.5);
+}
+.sh-shelf + .sh-shelf {
+  margin-top: 4px;
+}
+/* glare: a broad diagonal reflection across the whole front glass */
+.sh-case-glare {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  pointer-events: none;
+  background:
+    linear-gradient(115deg, transparent 0%, rgba(255, 255, 255, 0.07) 18%, rgba(255, 255, 255, 0.13) 22%, transparent 34%, transparent 62%, rgba(255, 255, 255, 0.05) 70%, transparent 76%),
+    linear-gradient(180deg, rgba(255, 255, 255, 0.04), transparent 30%);
 }
 .sh-feat-card {
   flex: none;
   display: grid;
-  gap: 6px;
-  width: 112px;
+  gap: 8px;
+  width: 104px;
   padding: 0;
   border: 0;
   background: none;
-  color: var(--text);
+  color: #ece9e1;
   text-align: left;
   scroll-snap-align: start;
   cursor: pointer;
 }
+.sh-shelf--top .sh-feat-card {
+  width: 116px;
+}
+/* the acrylic stand: the card leans back a little, with a clear foot in front */
+.sh-stand {
+  position: relative;
+  perspective: 600px;
+  padding-bottom: 8px;
+}
+.sh-stand > .cs-sleeve {
+  transform: rotateX(8deg);
+  transform-origin: 50% 100%;
+  transition: transform 0.2s ease;
+}
+.sh-feat-card:hover .sh-stand > .cs-sleeve,
+.sh-feat-card:focus-visible .sh-stand > .cs-sleeve {
+  transform: rotateX(0deg) translateY(-3px);
+}
+.sh-stand::after {
+  content: '';
+  position: absolute;
+  left: 18%;
+  right: 18%;
+  bottom: 0;
+  height: 10px;
+  border-radius: 2px 2px 3px 3px;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.28), rgba(255, 255, 255, 0.06));
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.25), 0 3px 6px rgba(0, 0, 0, 0.5);
+}
 .sh-feat-card .rf {
-  width: 112px;
+  width: 100%;
 }
 .sh-feat-card .rf .yc {
   width: 100%;
   height: auto;
 }
+/* the price sticker: a round dot written on in marker; last week's price crossed out above it */
+.sh-sticker {
+  position: absolute;
+  z-index: 3;
+  top: 6px;
+  right: -6px;
+  display: grid;
+  place-items: center;
+  align-content: center;
+  min-width: 42px;
+  height: 42px;
+  padding: 0 4px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 30%, #ffd75e, #f5b41a 70%, #d9940a);
+  color: #1b1408;
+  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.45);
+  transform: rotate(8deg);
+  font-family: 'Marker Felt', 'Chalkboard SE', 'Comic Sans MS', 'Segoe Print', cursive;
+  line-height: 1;
+}
+.sh-sticker b {
+  font-weight: 700;
+  font-size: 13px;
+  letter-spacing: -0.02em;
+}
+.sh-sticker s {
+  font-size: 9.5px;
+  opacity: 0.7;
+  text-decoration-thickness: 1.5px;
+}
+.sh-sticker.is-down {
+  background: radial-gradient(circle at 35% 30%, #ff9e7a, #f26b3a 70%, #c94a1d);
+}
 .sh-feat-price {
   display: flex;
   align-items: center;
   gap: 6px;
-  font: 600 13px var(--font);
+  min-width: 0;
+  font: 600 12px var(--font);
 }
 .sh-feat-stock {
-  color: var(--muted);
-  font: 400 12px var(--font);
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  color: rgba(236, 233, 225, 0.62);
+  font: 400 11.5px var(--font);
+}
+
+/* card protection (sleeved() in collectionUi.ts) */
+.cs-sleeve {
+  position: relative;
+  border-radius: 4px;
+}
+.cs-sleeve > .rf {
+  position: relative;
+  z-index: 0;
+}
+.cs-shine {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+  border-radius: inherit;
+}
+/* rigid top-loader: thick clear edge all round, open at the top with a little thumb notch */
+.cs-toploader {
+  padding: 6px 5px 5px;
+  border-radius: 5px;
+  background: linear-gradient(160deg, rgba(255, 255, 255, 0.16), rgba(255, 255, 255, 0.05) 50%, rgba(255, 255, 255, 0.12));
+  box-shadow:
+    inset 0 0 0 1px rgba(255, 255, 255, 0.4),
+    inset 0 0 0 3px rgba(255, 255, 255, 0.07),
+    0 6px 12px rgba(0, 0, 0, 0.55);
+}
+.cs-toploader .cs-shine {
+  background:
+    radial-gradient(ellipse 22% 5px at 50% 0, rgba(0, 0, 0, 0.55), transparent 100%),
+    linear-gradient(120deg, rgba(255, 255, 255, 0.3) 0%, rgba(255, 255, 255, 0) 24%, rgba(255, 255, 255, 0) 60%, rgba(255, 255, 255, 0.12) 72%, rgba(255, 255, 255, 0) 80%);
+}
+.cs-toploader .cs-shine::before {
+  /* the open top edge */
+  content: '';
+  position: absolute;
+  left: 5px;
+  right: 5px;
+  top: 4px;
+  height: 1px;
+  background: rgba(255, 255, 255, 0.35);
+}
+/* penny sleeve: thin soft plastic, a little loose at the top, a faint wrinkle */
+.cs-penny {
+  padding: 2px 1.5px 1.5px;
+  border-radius: 3px;
+  background: rgba(255, 255, 255, 0.06);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.18), 0 3px 8px rgba(0, 0, 0, 0.45);
+}
+.cs-penny .cs-shine {
+  background:
+    linear-gradient(100deg, rgba(255, 255, 255, 0) 30%, rgba(255, 255, 255, 0.14) 38%, rgba(255, 255, 255, 0) 44%),
+    linear-gradient(180deg, rgba(255, 255, 255, 0.12), transparent 10%);
 }
 
 .sh-controls {

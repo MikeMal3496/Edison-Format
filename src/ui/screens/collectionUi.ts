@@ -99,6 +99,15 @@ export function foilCard(name: string, rarity: Rarity, opts: { live?: boolean; c
   );
 }
 
+/**
+ * A card in the protection a shop puts it in: foils go in a rigid top-loader (thick clear edges, a gap at the top),
+ * anything cheaper in a soft penny sleeve. Pass `kind` to choose, or a rarity to let it pick.
+ */
+export function sleeved(card: HTMLElement, by: Rarity | 'toploader' | 'penny'): HTMLElement {
+  const kind = by === 'toploader' || by === 'penny' ? by : by === 'C' || by === 'SP' || by === 'R' ? 'penny' : 'toploader';
+  return h('div', { class: ['cs-sleeve', `cs-${kind}`] }, card, h('span', { class: 'cs-shine', 'aria-hidden': 'true' }));
+}
+
 // Formatters made once (toLocale*String builds a new one on every call).
 const RELEASE_FMT = new Intl.DateTimeFormat('en-US', { month: 'long', year: 'numeric', timeZone: 'UTC' });
 const NUM_FMT = new Intl.NumberFormat('en-US');

@@ -1,10 +1,12 @@
 // Card Shop and trades (Playwright, Chromium, iPhone 13 portrait 390×844), against the built app in dist/ served by
 // python3 -m http.server:
 //  1. Home shows the Card Shop and Trades tiles.
-//  2. Glass case: the page never scrolls sideways; buying a bulk single pays its price and adds the card.
+//  2. Glass case: shelves of cards in top-loaders or penny sleeves, each with a price sticker; the page never scrolls
+//     sideways; buying a bulk single pays its price and adds the card.
 //  3. Sell: selling a card pays the buylist price.
 //  4. Trade: an offer worth too little is refused with how much is missing; enough DP gets the deal, and the card
 //     leaves the regular's binder.
+//  5. Binder: pages turn with the next/previous buttons and the turning leaf is cleaned up afterwards.
 //
 // Usage (after `npm run build`; Playwright is not a project dependency):
 //   node scripts/shop-e2e.cjs [outDir]
@@ -73,6 +75,9 @@ const noSideScroll = (page) => page.evaluate(() => document.documentElement.scro
     await page.locator('.home-tile', { hasText: 'Card Shop' }).click();
     await page.waitForSelector('.sh-feat-card');
     check(await noSideScroll(page), 'no sideways scrolling at phone width');
+    const caseCards = await page.locator('.sh-case .sh-feat-card').count();
+    check(caseCards > 0 && (await page.locator('.sh-case .sh-feat-card .cs-sleeve').count()) === caseCards, `every card in the case is sleeved (${caseCards})`);
+    check((await page.locator('.sh-case .sh-sticker b').count()) === caseCards, 'every card in the case has a price sticker');
     await page.screenshot({ path: path.join(OUT, 'shop-case.png') });
     await page.fill('.sh-search input', 'pot of avarice');
     await sleep(300);
@@ -125,6 +130,22 @@ const noSideScroll = (page) => page.evaluate(() => document.documentElement.scro
     check(/sweet|deal/i.test(await page.locator('.sh-reply').innerText()), 'enough DP gets the deal');
     check(!(await page.locator(`.sh-pocket[data-name="${name}"]`).count()), `${name} left their binder`);
     await page.screenshot({ path: path.join(OUT, 'trade-done.png') });
+
+    console.log('Binder');
+    await page.goto(BASE + '#/binder');
+    await page.waitForSelector('.bd-book .bd-page');
+    const counter = page.locator('.bd-pages-book .bd-page-n').first();
+    check(/^Page 1 of/.test(await counter.innerText()), `opens on page 1 (${await counter.innerText()})`);
+    await page.locator('.bd-turn--next').first().click();
+    await sleep(800);
+    check(/^Page 2 of/.test(await counter.innerText()), `next turns to page 2 (${await counter.innerText()})`);
+    check(!(await page.locator('.bd-leaf').count()), 'the turning leaf is gone once the page lands');
+    check((await page.locator('.bd-pages-book').first().locator('.bd-pocket').count()) === 9, 'a page holds 9 pockets');
+    await page.locator('.bd-turn--prev').first().click();
+    await sleep(800);
+    check(/^Page 1 of/.test(await counter.innerText()), 'previous turns back to page 1');
+    check(await noSideScroll(page), 'no sideways scrolling in the binder');
+    await page.screenshot({ path: path.join(OUT, 'binder.png') });
 
     check(!errors.length, `no page errors${errors.length ? `: ${errors.join(' | ')}` : ''}`);
     await ctx.close();

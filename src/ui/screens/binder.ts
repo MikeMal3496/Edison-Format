@@ -1,7 +1,8 @@
 // Binder: every card you own, by set (with completion) or by card type, plus the
 // Collection-mode switch for deck building and the "trade extras for DP" action.
-// It looks and turns like a real side-loading binder: your cover on top (tap to change it), and each section as
-// pages of 9 pockets (3 × 3) that you swipe through; a missing card is an empty pocket with its name pencilled in.
+// It looks and turns like a real side-loading binder: your cover on top (tap to change it), and each section as an
+// open binder of 9-pocket pages (3 × 3) whose pages flip over; a missing card is an empty pocket with its name
+// pencilled in.
 import {
   bestOwnedRarity,
   convertExtras,
@@ -24,6 +25,7 @@ import { zoomCard } from '../cards/zoom';
 import { getSettings, loadJSON, saveJSON, updateSettings } from '../settings';
 import { BINDERS, binderById } from '../theme/binders';
 import { button, confirmDialog, h, icon, modal, segmented, toast, toggle } from './dom';
+import { haptic } from '../haptics';
 import { dpChip, fmtDP, packArt, rarityPill, releaseLabel, foilCard } from './collectionUi';
 import { frame, go, type Params, type Screen } from './nav';
 
@@ -39,6 +41,10 @@ interface Section {
   names: string[];
   completion?: { owned: number; playable: number; printed: number };
 }
+
+/** Two-page spreads from this width up (matches the binder layout in packs.css). */
+const WIDE = window.matchMedia('(min-width: 760px)');
+const REDUCED = window.matchMedia('(prefers-reduced-motion: reduce)');
 
 const isExtra = (c: CardData) => !!c.mtypes?.some((t) => t === 'synchro' || t === 'fusion');
 
@@ -310,28 +316,7 @@ export function binderScreen(_params: Params): Screen {
     }
     sectionsHost.replaceChildren(
       ...list.map((s) => {
-        // 9 pockets a page; the last page is padded with empty pockets like a real one
-        const pageCount = Math.ceil(s.names.length / 9);
-        const pages = h('div', { class: 'bd-pages', role: 'group', 'aria-label': `${s.title}: ${pageCount} page${pageCount === 1 ? '' : 's'}` }) as HTMLElement & { fill?: () => void };
-        const counter = h('div', { class: 'bd-page-n' }, pageCount > 1 ? `Page 1 of ${pageCount} · swipe` : 'Page 1 of 1');
-        pages.fill = () =>
-          pages.replaceChildren(
-            ...Array.from({ length: pageCount }, (_, p) => {
-              const slice = s.names.slice(p * 9, p * 9 + 9);
-              return h('div', { class: 'bd-page' }, ...slice.map(cell), ...Array.from({ length: 9 - slice.length }, () => h('div', { class: 'bd-pocket bd-pocket--empty', 'aria-hidden': 'true' })));
-            }),
-          );
-        let shown = 0;
-        pages.addEventListener(
-          'scroll',
-          () => {
-            const w = pages.firstElementChild ? (pages.firstElementChild as HTMLElement).offsetWidth : 1;
-            const n = Math.min(pageCount, Math.round(pages.scrollLeft / Math.max(1, w)) + 1);
-            if (n !== shown) counter.textContent = `Page ${(shown = n)} of ${pageCount}`;
-          },
-          { passive: true },
-        );
-        const grid = pages;
+        const grid = book(s.names, s.title);
         io!.observe(grid);
         const pct = s.completion && s.completion.playable ? Math.round((s.completion.owned / s.completion.playable) * 100) : null;
         return h(
@@ -353,10 +338,139 @@ export function binderScreen(_params: Params): Screen {
               : h('div', { class: 'bd-sec-comp' }, h('span', null, `${s.names.length}`)),
           ),
           grid,
-          counter,
         );
       }),
     );
+  }
+
+  /**
+   * One section as an open binder. On a wide screen it shows a two-page spread with the spine in the middle: the
+   * first page sits on the right opposite the section's divider, like a real binder opened at the start. On a phone
+   * it shows one page at a time. Pages turn with a flip (buttons, arrow keys or a swipe); with reduced motion the
+   * page just changes.
+   */
+  function book(names: string[], title: string) {
+    const pageCount = Math.max(1, Math.ceil(names.length / 9));
+    const wide = WIDE.matches;
+    /** Spreads: on a wide screen spread k shows pages 2k-1 (left) and 2k (right); on a phone spread k is page k. */
+    const spreads = wide ? Math.floor(pageCount / 2) + 1 : pageCount;
+    let at = 0;
+    let busy = false;
+    const cover = binderById(getSettings().binder);
+    const left = h('div', { class: 'bd-slot bd-slot--l' });
+    const right = h('div', { class: 'bd-slot bd-slot--r' });
+    const spine = h('div', { class: ['bd-spine', cover.id.startsWith('vinyl') && 'bd-spine--rings'], 'aria-hidden': 'true' }, h('i'), h('i'), h('i'));
+    const stage = h('div', { class: ['bd-book', wide ? 'bd-book--spread' : 'bd-book--single'], style: { '--spine': cover.color, '--stitch': cover.stitch } }, ...(wide ? [left, spine, right] : [right]));
+    const counter = h('div', { class: 'bd-page-n', 'aria-live': 'polite' });
+    const prev = h('button', { type: 'button', class: 'bd-turn bd-turn--prev', 'aria-label': 'Previous page', onclick: () => void turn(-1) }, icon('chevron'));
+    const next = h('button', { type: 'button', class: 'bd-turn bd-turn--next', 'aria-label': 'Next page', onclick: () => void turn(1) }, icon('chevron'));
+    const el = h('div', { class: 'bd-pages-book', role: 'group', 'aria-label': `${title}: ${pageCount} page${pageCount === 1 ? '' : 's'}`, tabindex: '-1' }, stage, h('div', { class: 'bd-turns' }, prev, counter, next)) as HTMLElement & { fill?: () => void };
+
+    /** Page p (0-based): 9 pockets, the last page padded with empty pockets like a real one. */
+    const page = (p: number) => {
+      if (p < 0) return h('div', { class: 'bd-page bd-page--divider' }, h('span', null, title));
+      if (p >= pageCount) return h('div', { class: 'bd-page bd-page--blank' });
+      const slice = names.slice(p * 9, p * 9 + 9);
+      return h('div', { class: 'bd-page' }, ...slice.map(cell), ...Array.from({ length: 9 - slice.length }, () => h('div', { class: 'bd-pocket bd-pocket--empty', 'aria-hidden': 'true' })));
+    };
+    const pagesOf = (k: number): [number, number] => (wide ? [2 * k - 1, 2 * k] : [k, k]);
+    function label() {
+      const [l, r] = pagesOf(at);
+      const shown = [l, r].filter((p, i, a) => p >= 0 && p < pageCount && a.indexOf(p) === i).map((p) => p + 1);
+      counter.textContent = shown.length === 2 ? `Pages ${shown[0]}–${shown[1]} of ${pageCount}` : `Page ${shown[0] ?? pageCount} of ${pageCount}`;
+      prev.disabled = at === 0;
+      next.disabled = at >= spreads - 1;
+    }
+    function render() {
+      const [l, r] = pagesOf(at);
+      if (wide) left.replaceChildren(page(l));
+      right.replaceChildren(page(r));
+      label();
+    }
+    el.fill = render;
+
+    async function turn(dir: 1 | -1) {
+      const to = at + dir;
+      if (busy || to < 0 || to >= spreads) return;
+      at = to;
+      if (REDUCED.matches || !right.firstElementChild) {
+        render();
+        return;
+      }
+      busy = true;
+      const [nl, nr] = pagesOf(to);
+      // the leaf that turns: it lifts off the side you're turning from and lands on the other
+      const slot = wide ? (dir > 0 ? right : left) : right;
+      const front = slot.firstElementChild as HTMLElement;
+      const back = wide ? page(dir > 0 ? nl : nr) : h('div', { class: 'bd-page bd-page--blank' });
+      const face = (child: HTMLElement, cls: string) => h('div', { class: ['bd-leaf-face', cls] }, child, h('div', { class: 'bd-leaf-shade' }));
+      const leaf = h('div', { class: ['bd-leaf', dir > 0 ? 'bd-leaf--fwd' : 'bd-leaf--back'] });
+      leaf.style.left = slot.offsetLeft + 'px';
+      leaf.style.top = slot.offsetTop + 'px';
+      leaf.style.width = slot.offsetWidth + 'px';
+      leaf.style.height = slot.offsetHeight + 'px';
+      let frames: Keyframe[];
+      if (!wide && dir < 0) {
+        // on a phone, turning back brings the earlier page over from the left onto the one you're on
+        leaf.append(face(page(nr), 'bd-leaf-front'), face(h('div', { class: 'bd-page bd-page--blank' }), 'bd-leaf-back'));
+        frames = [{ transform: 'rotateY(-180deg)' }, { transform: 'rotateY(0deg)' }];
+      } else {
+        leaf.append(face(front, 'bd-leaf-front'), face(back, 'bd-leaf-back'));
+        // underneath: the page that the leaf uncovers
+        if (wide) (dir > 0 ? right : left).replaceChildren(page(dir > 0 ? nr : nl));
+        else right.replaceChildren(page(nr));
+        frames = dir > 0 ? [{ transform: 'rotateY(0deg)' }, { transform: 'rotateY(-180deg)' }] : [{ transform: 'rotateY(0deg)' }, { transform: 'rotateY(180deg)' }];
+      }
+      stage.append(leaf);
+      label();
+      haptic('light');
+      const opts: KeyframeAnimationOptions = { duration: 560, easing: 'cubic-bezier(.45,.05,.3,1)', fill: 'forwards' };
+      const shades = [...leaf.querySelectorAll<HTMLElement>('.bd-leaf-shade')].map((s) => s.animate([{ opacity: 0 }, { opacity: 1 }, { opacity: 0 }], opts).finished);
+      await Promise.all([leaf.animate(frames, opts).finished.catch(() => undefined), ...shades.map((p) => p.catch(() => undefined))]);
+      // settle: the leaf's far side becomes the page it landed on
+      if (!wide) {
+        if (dir < 0) right.replaceChildren(leaf.querySelector<HTMLElement>('.bd-leaf-front > .bd-page')!);
+      } else if (dir > 0) left.replaceChildren(back);
+      else right.replaceChildren(back);
+      leaf.remove();
+      busy = false;
+    }
+
+    // swipe: a mostly-sideways drag turns the page, and the tap that ends it doesn't open the card
+    let sx = 0;
+    let sy = 0;
+    let swiped = false;
+    stage.addEventListener('pointerdown', (e) => {
+      sx = e.clientX;
+      sy = e.clientY;
+      swiped = false;
+    });
+    stage.addEventListener('pointerup', (e) => {
+      const dx = e.clientX - sx;
+      if (Math.abs(dx) > 40 && Math.abs(dx) > Math.abs(e.clientY - sy) * 1.5) {
+        swiped = true;
+        void turn(dx < 0 ? 1 : -1);
+      }
+    });
+    stage.addEventListener(
+      'click',
+      (e) => {
+        if (swiped) {
+          e.stopPropagation();
+          e.preventDefault();
+          swiped = false;
+        }
+      },
+      true,
+    );
+    el.addEventListener('keydown', (e) => {
+      if (e.key === 'ArrowRight') void turn(1);
+      else if (e.key === 'ArrowLeft') void turn(-1);
+      else return;
+      e.preventDefault();
+    });
+    label();
+    return el;
   }
 
   function cell(name: string) {
@@ -390,11 +504,14 @@ export function binderScreen(_params: Params): Screen {
     drawExtras();
   });
   drawAll();
+  const relayout = () => drawSections();
+  WIDE.addEventListener('change', relayout);
 
   return {
     el,
     dispose: () => {
       off();
+      WIDE.removeEventListener('change', relayout);
       io?.disconnect();
       queue = [];
       window.clearTimeout(pumping);

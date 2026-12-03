@@ -1860,6 +1860,174 @@ body.po-open .tabbar {
   color: var(--text);
   font-size: 11px;
 }
+/* the open binder (binder.ts book()): the cover shows round the pages, the spine runs down the middle */
+.bd-pages-book {
+  outline: none;
+}
+.bd-book {
+  position: relative;
+  display: grid;
+  gap: 0;
+  padding: 7px;
+  border-radius: 10px;
+  perspective: 2000px;
+  touch-action: pan-y;
+  background:
+    radial-gradient(ellipse at 50% 50%, rgba(0, 0, 0, 0) 55%, rgba(0, 0, 0, 0.45) 100%),
+    linear-gradient(160deg, color-mix(in srgb, var(--spine, #1b1b20) 80%, #fff 20%), var(--spine, #1b1b20) 50%, color-mix(in srgb, var(--spine, #1b1b20) 60%, #000 40%));
+  box-shadow: 0 10px 26px rgba(0, 0, 0, 0.45), inset 0 0 0 1px rgba(255, 255, 255, 0.06);
+}
+.bd-book--single {
+  grid-template-columns: minmax(0, 1fr);
+  /* a sliver of spine on the left */
+  padding-left: 14px;
+  overflow: hidden;
+}
+.bd-book--spread {
+  grid-template-columns: minmax(0, 1fr) 26px minmax(0, 1fr);
+}
+.bd-slot {
+  min-width: 0;
+  display: grid;
+}
+.bd-slot > .bd-page {
+  border-radius: 4px;
+}
+/* pages curve down into the spine */
+.bd-book--spread .bd-slot--l > .bd-page {
+  box-shadow: inset -14px 0 16px -12px rgba(0, 0, 0, 0.8), 0 2px 6px rgba(0, 0, 0, 0.35);
+}
+.bd-book--spread .bd-slot--r > .bd-page,
+.bd-book--single .bd-slot > .bd-page {
+  box-shadow: inset 14px 0 16px -12px rgba(0, 0, 0, 0.8), 0 2px 6px rgba(0, 0, 0, 0.35);
+}
+.bd-spine {
+  position: relative;
+  display: grid;
+  align-content: space-around;
+  justify-items: center;
+  /* padded spine with a stitched seam down each side */
+  background:
+    linear-gradient(90deg, rgba(0, 0, 0, 0.55), rgba(0, 0, 0, 0) 30%, rgba(255, 255, 255, 0.06) 50%, rgba(0, 0, 0, 0) 70%, rgba(0, 0, 0, 0.55)),
+    var(--spine, #1b1b20);
+}
+.bd-spine::before,
+.bd-spine::after {
+  content: '';
+  position: absolute;
+  top: 6px;
+  bottom: 6px;
+  width: 0;
+  border-left: 1.5px dashed var(--stitch, rgba(255, 255, 255, 0.3));
+  opacity: 0.7;
+}
+.bd-spine::before { left: 5px; }
+.bd-spine::after { right: 5px; }
+.bd-spine i { display: none; }
+/* a 3-ring binder has rings instead of a seam */
+.bd-spine--rings::before,
+.bd-spine--rings::after { display: none; }
+.bd-spine--rings i {
+  display: block;
+  width: 36px;
+  height: 12px;
+  border-radius: 6px;
+  background: linear-gradient(180deg, #f3f4f6, #a7abb2 45%, #6c7078 60%, #d7d9dd);
+  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.6);
+}
+/* the section's divider sheet, opposite the first page, and the blank inside of the back */
+.bd-page--divider,
+.bd-page--blank {
+  display: grid;
+  place-items: center;
+  grid-template-columns: 1fr;
+  aspect-ratio: auto;
+}
+.bd-page--divider span {
+  max-width: 80%;
+  padding: 10px 14px;
+  border-radius: 3px;
+  background: #ece6d4;
+  color: #2a2a2a;
+  transform: rotate(-2deg);
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.45);
+  font: 600 15px/1.25 'Marker Felt', 'Noteworthy', 'Bradley Hand', 'Segoe Print', var(--font);
+  text-align: center;
+}
+/* the leaf that turns over: two faces back to back, shaded as it lifts */
+.bd-leaf {
+  position: absolute;
+  z-index: 5;
+  transform-style: preserve-3d;
+  pointer-events: none;
+}
+.bd-leaf--fwd { transform-origin: 0 50%; }
+.bd-leaf--back { transform-origin: 100% 50%; }
+.bd-book--single .bd-leaf { transform-origin: 0 50%; }
+.bd-leaf-face {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+}
+.bd-leaf-back { transform: rotateY(180deg); }
+.bd-leaf-face > .bd-page {
+  border-radius: 4px;
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.5);
+}
+.bd-leaf-shade {
+  position: absolute;
+  inset: 0;
+  border-radius: 4px;
+  pointer-events: none;
+  opacity: 0;
+  background: linear-gradient(90deg, rgba(0, 0, 0, 0.55), rgba(0, 0, 0, 0.1) 40%, rgba(255, 255, 255, 0.08) 70%, rgba(0, 0, 0, 0.2));
+}
+.bd-leaf--back .bd-leaf-shade {
+  background: linear-gradient(270deg, rgba(0, 0, 0, 0.55), rgba(0, 0, 0, 0.1) 40%, rgba(255, 255, 255, 0.08) 70%, rgba(0, 0, 0, 0.2));
+}
+.bd-turns {
+  display: grid;
+  grid-template-columns: 40px 1fr 40px;
+  align-items: center;
+  margin-top: 6px;
+}
+.bd-turns .bd-page-n { margin-top: 0; }
+.bd-turn {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: var(--grp, rgba(255, 255, 255, 0.06));
+  color: var(--text);
+  cursor: pointer;
+}
+.bd-turn:disabled { opacity: 0.3; cursor: default; }
+.bd-turn--prev .icon { transform: scaleX(-1); }
+/* pockets: a little sag at the bottom where the card rests, and the plastic catching the light as you move over it */
+.bd-book .bd-page .bd-pocket {
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.07), inset 0 -7px 8px -7px rgba(0, 0, 0, 0.7);
+}
+.bd-book .bd-page .bd-pocket::after {
+  background-size: 220% 100%;
+  background-position: 100% 0;
+  transition: background-position 0.5s ease;
+}
+.bd-book .bd-page .bd-pocket:hover::after,
+.bd-book .bd-page .bd-pocket:focus-visible::after {
+  background-position: 0 0;
+}
+/* an empty pocket shows the grey card backing of the page */
+.bd-book .bd-pocket--empty {
+  background: linear-gradient(160deg, #2a2a2e, #1f1f23);
+}
+@media (prefers-reduced-motion: reduce) {
+  .bd-book .bd-page .bd-pocket::after { transition: none; }
+}
 .bd-page-n {
   margin-top: 6px;
   text-align: center;
