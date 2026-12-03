@@ -2,7 +2,7 @@
 // felt and a kitchen table, and card-art mats (the official card artwork printed on neoprene, the way prize mats
 // and most players' own mats looked). Nothing here is drawn: surfaces are material textures, and every picture is
 // the card's official artwork (YGOPRODeck, the same source as the card images; see ../cards/officialArt.ts).
-// Theme mats follow the layouts of the official promo mats of the day: one hero artwork with a printed title, or
+// Theme mats follow the layouts of the official promo mats of the day: one hero artwork on a colour field, or
 // two monsters side by side, each filling its own half. They are original designs (no real product's logo or name).
 // When the artwork can't load (offline before it was ever cached, or official images turned off) an art mat
 // shows as plain neoprene in its base colour, with its event print and stitched edge.
@@ -82,7 +82,7 @@ interface Def {
   print?: string;
   edge?: string;
   opponentSkips?: boolean;
-  /** Theme mats: how the artwork is laid out, the second card, the printed title and the design colours. */
+  /** Theme mats: how the artwork is laid out, the second card and the design colours. */
   theme?: Theme;
 }
 
@@ -90,11 +90,7 @@ interface Theme {
   layout: 'panel' | 'pair';
   /** Right-hand card of a pair mat. */
   art2?: string;
-  /** Title printed on the mat. */
-  title: string;
-  /** Small line under the title. */
-  tagline: string;
-  /** Title / trim colour, and the colour field the artwork fades into (the right side of a pair mat). */
+  /** Trim / seam colour, and the colour field the artwork fades into (the right side of a pair mat). */
   ink: string;
   field: string;
   field2?: string;
@@ -228,7 +224,7 @@ export const ART_MAT_CARDS = [
 ];
 
 // ---------------------------------------------------------------- theme mats
-// Like the promo mats of 2009–2010: a hero monster's artwork filling one side with the title printed on a colour
+// Like the promo mats of 2009–2010: a hero monster's artwork filling one side and fading into a colour
 // field (panel), or two monsters side by side, each filling its own half and meeting at a thin seam (pair). Each
 // artwork is a whole, untouched picture in its own area, never blended into another.
 
@@ -261,8 +257,6 @@ const THEMES: Def[] = [
   themeDef('theme-light-vs-dark', 'Light vs. Dark', 'Judgment Dragon and Dark Armed Dragon side by side.', 'Judgment Dragon', {
     layout: 'pair',
     art2: 'Dark Armed Dragon',
-    title: 'LIGHT VS. DARK',
-    tagline: 'TWILIGHT · 2010',
     ink: '#f4dc8c',
     field: '#2a2008',
     field2: '#1c0d2e',
@@ -270,8 +264,6 @@ const THEMES: Def[] = [
   themeDef('theme-warriors-vs-spellcasters', 'Warriors vs. Spellcasters', 'Elemental Hero Stratos and Dark Magician side by side.', 'Elemental Hero Stratos', {
     layout: 'pair',
     art2: 'Dark Magician',
-    title: 'WARRIORS VS. SPELLCASTERS',
-    tagline: 'TYPE CLASH',
     ink: '#ffffff',
     field: '#0d2347',
     field2: '#2a0f3d',
@@ -279,53 +271,39 @@ const THEMES: Def[] = [
   themeDef('theme-blackwings-vs-gladiators', 'Blackwings vs. Gladiators', 'Blackwing Armor Master and Gladiator Beast Gyzarus side by side.', 'Blackwing Armor Master', {
     layout: 'pair',
     art2: 'Gladiator Beast Gyzarus',
-    title: 'BLACKWINGS VS. GLADIATORS',
-    tagline: 'CLASH OF THE FORMAT',
     ink: '#ff9a7a',
     field: '#101418',
     field2: '#3a120a',
   }),
-  themeDef('theme-monarchs', 'Rulers of the Field', 'Caius and Raiza: the Monarchs on purple, gold title.', 'Caius the Shadow Monarch', {
+  themeDef('theme-monarchs', 'Rulers of the Field', 'Caius and Raiza side by side, gold trim.', 'Caius the Shadow Monarch', {
     layout: 'pair',
     art2: 'Raiza the Storm Monarch',
-    title: 'RULERS OF THE FIELD',
-    tagline: 'TRIBUTE SUMMON',
     ink: '#f2d27a',
     field: '#1d0f30',
     field2: '#0b2418',
   }),
-  themeDef('theme-synchro', 'Synchro Summon', 'Stardust Dragon on the left, the title on a starlit blue field.', 'Stardust Dragon', {
+  themeDef('theme-synchro', 'Synchro Summon', 'Stardust Dragon on the left, fading into a starlit blue field.', 'Stardust Dragon', {
     layout: 'panel',
-    title: 'SYNCHRO SUMMON',
-    tagline: 'A NEW GENERATION OF DUELING',
     ink: '#d6ecff',
     field: '#0a2148',
   }),
   themeDef('theme-scarlet', 'Burning Soul', 'Red Dragon Archfiend on a scarlet field.', 'Red Dragon Archfiend', {
     layout: 'panel',
-    title: 'BURNING SOUL',
-    tagline: 'SYNCHRO SERIES',
     ink: '#ffcf9e',
     field: '#3a0806',
   }),
   themeDef('theme-machina', 'Machine Uprising', 'Machina Fortress on steel grey, trimmed in teal.', 'Machina Fortress', {
     layout: 'panel',
-    title: 'MACHINE UPRISING',
-    tagline: 'GADGETS · MACHINA · CYBER',
     ink: '#7fe3d8',
     field: '#141c22',
   }),
   themeDef('theme-lightsworn', 'Lightsworn Dawn', 'Celestia over a white-gold field.', 'Celestia, Lightsworn Angel', {
     layout: 'panel',
-    title: 'LIGHTSWORN DAWN',
-    tagline: 'SEND · MILL · JUDGE',
     ink: '#fff1c4',
     field: '#3a2c0a',
   }),
   themeDef('theme-undead', 'Undead Rising', 'Zombie Master on a sickly green field.', 'Zombie Master', {
     layout: 'panel',
-    title: 'UNDEAD RISING',
-    tagline: 'THE GRAVE IS NOT THE END',
     ink: '#c9f29a',
     field: '#0d1f0c',
   }),
@@ -476,33 +454,18 @@ function artUrl(card: string | undefined): string | undefined {
   return cachedOfficialImage(card)?.art;
 }
 
-/** A theme mat's printed design: title, tagline, trim, and (pair) the seam between the two artworks. */
+/** A theme mat's printed design: trim, and (pair) the seam between the two artworks. No text is printed. */
 function themeLayers(d: Def, t: Theme): string[] {
   const out: string[] = [];
-  const esc = (x: string) => x.replace(/&/g, '&amp;').replace(/</g, '&lt;');
-  // sized for the widest fallback face (Arial Black) where Impact isn't installed, so a long title is never clipped
-  const titleW = Math.max(400, t.title.length * 44);
-  // title block: wordmark with a dark outline so it reads over the art, and the tagline under a thin rule
-  // pair mats centre the title across the seam; panels set it on the colour field to the right
-  const mid = t.layout === 'pair';
-  const tx = mid ? titleW / 2 : titleW - 4;
-  const anchor = mid ? 'middle' : 'end';
-  const ruleW = Math.min(titleW - 8, t.tagline.length * 13 + 40) - 4;
-  const ruleX = mid ? (titleW - ruleW) / 2 : titleW - 4 - ruleW;
-  const title = svgUri(
-    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${titleW} 92"><text x="${tx}" y="52" text-anchor="${anchor}" font-family="Impact, Haettenschweiler, 'Arial Narrow Bold', Arial Black, sans-serif" font-style="italic" font-size="52" letter-spacing="2" fill="${t.ink}" stroke="#000" stroke-opacity=".55" stroke-width="3" paint-order="stroke">${esc(t.title)}</text><rect x="${ruleX}" y="62" width="${ruleW}" height="2" fill="${t.ink}" fill-opacity=".7"/><text x="${tx}" y="86" text-anchor="${anchor}" font-family="Arial Narrow, Arial, Helvetica, sans-serif" font-weight="700" font-size="17" letter-spacing="4" fill="${t.ink}" fill-opacity=".9">${esc(t.tagline)}</text></svg>`,
-  );
-  // printed below the zones, in the strip a duel leaves free (above them on the opponent's turned-round half)
-  out.push(`${title} ${mid ? 'center' : 'right 3.5%'} bottom 4.5% / auto 13% no-repeat`);
   // printed double trim just inside the stitched edge
   out.push(
     `${svgUri(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 500" preserveAspectRatio="none"><g fill="none" stroke="${t.ink}" vector-effect="non-scaling-stroke"><rect x="14" y="14" width="972" height="472" stroke-opacity=".55" stroke-width="2" vector-effect="non-scaling-stroke"/><rect x="22" y="22" width="956" height="456" stroke-opacity=".25" stroke-width="1" vector-effect="non-scaling-stroke"/></g></svg>`)} center / 100% 100% no-repeat`,
   );
   if (t.layout === 'pair') {
     // the two artworks meet at a straight, thin printed seam
-    out.push(`linear-gradient(90deg, transparent calc(50% - 1px), ${t.ink} calc(50% - 1px), ${t.ink} calc(50% + 1px), transparent calc(50% + 1px)) center top / 100% 80% no-repeat`); // stops above the title
+    out.push(`linear-gradient(90deg, transparent calc(50% - 1px), ${t.ink} calc(50% - 1px), ${t.ink} calc(50% + 1px), transparent calc(50% + 1px))`);
   } else {
-    // the hero artwork on the left fades into the colour field that carries the title
+    // the hero artwork on the left fades into the theme's colour field
     out.push(`linear-gradient(90deg, rgba(0,0,0,0) 0%, rgba(0,0,0,0) 38%, ${d.base} 60%, ${d.base} 100%)`);
     out.push(
       `${svgUri(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 200"><g fill="${t.ink}">${[...Array(28)].map((_, i) => `<circle cx="${(i * 137) % 400}" cy="${(i * 71) % 200}" r="${(i % 3) * 0.6 + 0.6}" fill-opacity="${0.15 + (i % 4) * 0.08}"/>`).join('')}</g></svg>`)} right 0 top 0 / 50% 100% no-repeat`,

@@ -41,7 +41,7 @@ for (const id of PRESTIGE_MAT_IDS) {
   check(!/NaN|undefined/.test(m.css), `${id}: no NaN/undefined in the css`);
 }
 check(PLAYMATS.length === 43, `43 mats offered (got ${PLAYMATS.length})`);
-// theme mats: original designs in the layout of the 2009–2010 promo mats. Each prints a title and trim, uses
+// theme mats: original designs in the layout of the 2009–2010 promo mats. Each has a printed trim and no text, uses
 // artwork of cards in the pool, and a pair mat shows two monsters side by side, each in its own half, with a clean seam and no VS badge
 check(THEME_MAT_IDS.length === 9, `9 theme mats (got ${THEME_MAT_IDS.length})`);
 for (const id of THEME_MAT_IDS) {
@@ -52,7 +52,7 @@ for (const id of THEME_MAT_IDS) {
   check(m.printedZones === true, `${id}: printed zones`);
   const svgs = [...m.css.matchAll(/data:image\/svg\+xml;utf8,([^"]*)"\)/g)].map((x) => decodeURIComponent(x[1]));
   for (const svg of svgs) check(svg.startsWith('<svg') && svg.endsWith('</svg>'), `${id}: well-formed svg layer`);
-  check(svgs.some((x) => x.includes(m.name.toUpperCase().replace('&', '&amp;'))), `${id}: title printed on the mat`);
+  check(!svgs.some((x) => x.includes('<text')), `${id}: no printed text`);
   check(!/NaN|undefined/.test(m.css), `${id}: no NaN/undefined in the css`);
   check(!/url\("https?:/.test(m.css), `${id}: without the artwork, no image URL (plain neoprene and the print)`);
   check(!(PRESTIGE_MAT_IDS as readonly string[]).includes(id), `${id}: not locked`);
