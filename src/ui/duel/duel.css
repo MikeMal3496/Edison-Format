@@ -2983,9 +2983,8 @@
 .stage--compact .dc.is-def .st-atk { font-size: 0.72em; font-weight: 700; opacity: 0.7; }
 .stage--compact .st-sep { margin: 0 1px; }
 
-/* Your hand while you choose a play: cards you can use stand up; the rest step back. No glow or ring on the
-   hand (players found it distracting): the lift alone says which cards are playable. */
-.duel-root.awaiting-action .hand-me .dc:not(.can-act) .yc { filter: brightness(0.6) saturate(0.6); }
+/* Your hand while you choose a play: cards you can use stand up a little. No glow, ring or greying out on the
+   hand (players found it distracting): every card keeps its full colour, and the lift alone says which are playable. */
 .duel-root.awaiting-action .hand-me .dc.can-act {
   translate: 0 calc(var(--hw) * -0.1);
   transition: transform calc(200ms * var(--sp)) var(--ef-ease-out), translate calc(240ms * var(--sp)) var(--ease-spring, var(--ef-ease-out));
