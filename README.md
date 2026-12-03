@@ -80,8 +80,9 @@ and works offline.
 
 - **Installable phone app**: add it to your home screen; it runs offline, and updates install
   quietly without interrupting a duel.
-- **Sound and music**: card and impact sound effects, haptics, and shuffled lo-fi playlists for
-  the menu, duels and the pinch. All bundled audio is CC0; Settings → Audio credits lists every
+- **Sound and music**: card and impact sound effects, haptics, and Lofi Christmas: 20 shuffled lo-fi
+  tracks (16 public-domain carols and 4 original tunes, made for the app by `scripts/render-lofi-xmas.cjs`)
+  across the menu, duel and pinch playlists. All bundled audio is CC0; Settings → Audio credits lists every
   file. Settings → Your music plays your own audio files instead.
 - **Customization**: real-world sleeves and playmats: matte, gloss and foil sleeves, plain neoprene, felt
   and the starter-deck paper mat, and art mats and art sleeves printed with any card's official artwork (or a

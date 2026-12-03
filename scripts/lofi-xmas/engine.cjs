@@ -100,6 +100,7 @@
 
   // ---------------------------------------------------------------- the render
   async function renderXmas(id) {
+    const tStart = performance.now();
     const song = globalThis.XMAS_SONGS.find((s) => s.id === id);
     const R = rng(hash(id));
     const tri = (song.meter || 4) === 3;
@@ -143,7 +144,7 @@
     const lowShelf = ac.createBiquadFilter();
     lowShelf.type = 'lowshelf';
     lowShelf.frequency.value = 120;
-    lowShelf.gain.value = 2;
+    lowShelf.gain.value = -3;
     // tape wow and flutter: a short delay line whose time drifts
     const wow = ac.createDelay(0.1);
     wow.delayTime.value = 0.02;
@@ -172,7 +173,10 @@
       curve[i] = Math.tanh(1.6 * x) / Math.tanh(1.6);
     }
     sat.curve = curve;
-    master.connect(lowShelf).connect(lp).connect(hs).connect(wow).connect(comp).connect(sat).connect(ac.destination);
+    const subCut = ac.createBiquadFilter();
+    subCut.type = 'highpass';
+    subCut.frequency.value = 38;
+    master.connect(subCut).connect(lowShelf).connect(lp).connect(hs).connect(wow).connect(comp).connect(sat).connect(ac.destination);
 
     // room reverb
     const verb = ac.createConvolver();
@@ -210,12 +214,15 @@
       const f = ac.createBiquadFilter();
       f.type = 'lowpass';
       f.frequency.value = soft ? 5200 : 7000;
+      const hpd = ac.createBiquadFilter();
+      hpd.type = 'highpass';
+      hpd.frequency.value = 48;
       const g = ac.createGain();
-      g.gain.value = soft ? 0.75 : hard ? 1 : 0.9;
-      f.connect(g).connect(master);
+      g.gain.value = soft ? 0.42 : hard ? 0.62 : 0.55;
+      f.connect(hpd).connect(g).connect(master);
       return f;
     })();
-    const keysBus = bus(0.55, 0, 0.35);
+    const keysBus = bus(0.42, 0, 0.35);
     // keys drift gently left and right
     {
       const p = ac.createStereoPanner();
@@ -228,8 +235,8 @@
       l.connect(lg).connect(p.pan);
       l.start(0);
     }
-    const leadBus = bus(0.62, 0.05, 0.4);
-    const bassBus = bus(0.62, 0, 0);
+    const leadBus = bus(1.1, 0.05, 0.4);
+    const bassBus = bus(0.26, 0, 0);
     const bellBus = bus(0.16, -0.35, 0.3);
     const arpBus = bus(0.1, 0.4, 0.5);
 
@@ -428,7 +435,6 @@
         x.stop(t + 2.2);
       }
     }
-    const LEADS = { epiano, bell, vibes, flute, lead: synthLead, pluck };
 
     function bassNote(t, m, dur, vel) {
       const f = mtof(m);
@@ -539,6 +545,26 @@
       }
     }
 
+    // ---- just-in-time scheduling: a note's nodes are made shortly before it plays (the render pauses every second),
+    // so the graph only ever holds the notes that are sounding. Building every node up front makes the render crawl.
+    const queue = [];
+    const defer = (fn) => (t, ...a) => {
+      queue.push({ t, run: () => fn(t, ...a) });
+    };
+    epiano = defer(epiano);
+    bell = defer(bell);
+    vibes = defer(vibes);
+    flute = defer(flute);
+    synthLead = defer(synthLead);
+    pluck = defer(pluck);
+    bassNote = defer(bassNote);
+    kick = defer(kick);
+    snare = defer(snare);
+    rim = defer(rim);
+    hat = defer(hat);
+    sleigh = defer(sleigh);
+    const PLAY = { epiano, bell, vibes, flute, lead: synthLead, pluck };
+
     // ---- voicing (each chord near the last one, between F3 and F4ish)
     let center = 60;
     const voice = (ch) => {
@@ -611,7 +637,7 @@
 
         // the tune
         if (part === 'A' || part === 'B' || part === 'outro') {
-          const inst = LEADS[part === 'A' ? song.lead : song.lead2 || song.lead];
+          const inst = PLAY[part === 'A' ? song.lead : song.lead2 || song.lead];
           const up = part !== 'A' && (song.lead2 === 'bell' || song.lead2 === 'vibes') ? 12 : 0;
           for (const n of bar.notes) {
             if (n.m == null) continue;
@@ -687,7 +713,23 @@
       s.start(0);
     }
 
+    {
+      const WIN = 1;
+      queue.sort((x, y) => x.t - y.t);
+      let qi = 0;
+      const flush = (until) => {
+        while (qi < queue.length && queue[qi].t < until) queue[qi++].run();
+      };
+      flush(2 * WIN);
+      for (let k = 1; k * WIN < total; k++)
+        ac.suspend(k * WIN).then(() => {
+          flush((k + 2) * WIN);
+          ac.resume();
+        });
+    }
+    const tBuild = performance.now();
     const buf = await ac.startRendering();
+    globalThis.__xmasTiming = { build: tBuild - tStart, render: performance.now() - tBuild };
     // the loop: from half a second before the second cycle to its end (plus a short tail)
     const from = Math.floor((T - 0.5) * SR);
     const to = Math.min(buf.length, Math.floor((2 * T + 0.5) * SR));

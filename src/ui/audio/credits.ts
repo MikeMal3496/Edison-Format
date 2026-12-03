@@ -119,116 +119,44 @@ export const SFX_CREDITS: AudioCredit[] = [
   },
 ];
 
-const PHONOGRAPH = 'https://raw.githubusercontent.com/C-C-Minetest-Server/phonograph_albumm_holiznacc0/ce09fb19ea9a47d3444b00e31a417782118a8467/phonographs/002-winter-lofi/phonograph_album_holiznacc0_002-';
-const WINTER_LOFI = 'https://freemusicarchive.org/music/holiznacc0/winter-lofi';
-const winterLofi = (n: string) => [`${PHONOGRAPH}${n}_ch0.ogg`, `${PHONOGRAPH}${n}_ch1.ogg`];
 const SLOT_USE = { menu: 'Menu playlist', duel: 'Duel playlist', pinch: 'Pinch playlist (either player at 2000 LP or less)' };
-const loopEdit = (bars: number, from: number, to: number, bpm: number, speed = '') =>
-  `${speed}A ${bars}-bar section (${from} s to ${to} s of the original, about ${bpm} BPM as played) with a seamless loop point and a one-beat crossfade at the seam; levelled to -16 LUFS; AAC.`;
-const FASTER = 'Sped up 6% like a faster record (tempo and pitch, about a semitone up). ';
+// Lofi Christmas: made for this app and released as CC0. The 16 carols are new arrangements of melodies that are in
+// the public domain (the "original" link is about the carol); 4 tunes are original. Source and renderer:
+// scripts/lofi-xmas/ (songs.cjs, engine.cjs) and scripts/render-lofi-xmas.cjs.
+const XMAS_SRC = 'https://github.com/MikeMal3496/Edison-Format/tree/main/scripts/lofi-xmas';
+const xmas = (slot: keyof typeof SLOT_USE, title: string, page: string, id: string, melody: string, bpm: number): AudioCredit => ({
+  use: SLOT_USE[slot],
+  title,
+  author: 'Edison Format Simulator (Lofi Christmas)',
+  ...CC0,
+  page,
+  sources: [`${XMAS_SRC}/songs.cjs`],
+  files: [`music/${id}`],
+  edits: `${melody}, about ${bpm} BPM: Rhodes-style keys, a music-box arpeggio, ${slot === 'pinch' ? 'harder' : 'sleigh bells,'} swung drums, vinyl crackle and tape wobble, rendered with Web Audio as a seamless loop; AAC.`,
+});
 
 /** One entry per built-in track (see MUSIC_TRACKS in samples.ts). */
 export const MUSIC_CREDITS: AudioCredit[] = [
-  {
-    use: SLOT_USE.menu,
-    title: 'First Snow (from "Winter Lofi")',
-    author: 'HoliznaCC0',
-    ...CC0,
-    page: WINTER_LOFI,
-    sources: winterLofi('04-first-snow'),
-    files: ['music/first-snow'],
-    edits: loopEdit(32, 16.9, 110.5, 82),
-  },
-  {
-    use: SLOT_USE.menu,
-    title: 'Snow Drift (from "Winter Lofi")',
-    author: 'HoliznaCC0',
-    ...CC0,
-    page: WINTER_LOFI,
-    sources: winterLofi('03-snow-drift'),
-    files: ['music/snow-drift'],
-    edits: loopEdit(32, 58.0, 148.4, 85),
-  },
-  {
-    use: SLOT_USE.menu,
-    title: '2 Hour Delay (from "Winter Lofi")',
-    author: 'HoliznaCC0',
-    ...CC0,
-    page: WINTER_LOFI,
-    sources: winterLofi('01-2-hour-delay'),
-    files: ['music/two-hour-delay'],
-    edits: loopEdit(32, 19.8, 115.8, 80),
-  },
-  {
-    use: SLOT_USE.menu,
-    title: 'Chill Lofi Inspired (seamless loop edit)',
-    author: 'omfgdude; loop edit by Iwan Gabovitch (qubodup)',
-    ...CC0,
-    page: 'https://opengameart.org/content/chill-lofi-inspired-loop-edit',
-    sources: ['https://raw.githubusercontent.com/kunal-raj-dev/flowtask/b2e8726b5a353f4a2ee3ebfb6faba74f2654d88c/public/media/audio/music/chillhop-inspired.mp3'],
-    files: ['music/chill-lofi'],
-    edits: loopEdit(24, 15.2, 88.2, 79),
-  },
-  {
-    use: SLOT_USE.duel,
-    title: 'Funky Hip Hop Lofi Jam',
-    author: 'omfgdude',
-    ...CC0,
-    page: 'https://opengameart.org/content/funky-hip-hop-lofi-jam',
-    sources: ['https://raw.githubusercontent.com/selkienova/parkour-game/6a37ce816d8a67bf6f446776d91b32bfb2c3eee2/Assets/Fmod/Without%20A%20Trace/Assets/CVP701Jam.ogg'],
-    files: ['music/funky-lofi-jam'],
-    edits: loopEdit(32, 22.6, 112.9, 90, FASTER),
-  },
-  {
-    use: SLOT_USE.duel,
-    title: 'Winter Blues (from "Winter Lofi")',
-    author: 'HoliznaCC0',
-    ...CC0,
-    page: WINTER_LOFI,
-    sources: winterLofi('05-winter-blues'),
-    files: ['music/winter-blues'],
-    edits: loopEdit(32, 86.6, 182.6, 85, FASTER),
-  },
-  {
-    use: SLOT_USE.duel,
-    title: 'Lofi Hip Hop',
-    author: 'omfgdude',
-    ...CC0,
-    page: 'https://opengameart.org/content/lofi-hip-hop',
-    sources: ['https://raw.githubusercontent.com/jwon345/AvatarCustomization/11b3350935fba750fb0ba5c46fc2ccbc01e46dc8/Assets/lofihiphop.ogg'],
-    files: ['music/lofi-hip-hop'],
-    edits: loopEdit(32, 15.3, 111.3, 85, FASTER),
-  },
-  {
-    use: SLOT_USE.duel,
-    title: 'Autumn (from "Lofi And Chill")',
-    author: 'HoliznaCC0',
-    ...CC0,
-    page: 'https://holiznacc0.bandcamp.com/album/lofi-and-chill',
-    sources: ['https://raw.githubusercontent.com/Hasnat4763/catch-the-leaves/bed1d1ffa572ea64212ef9385aa2fb417c20d342/sounds/HoliznaCC0%20-%20Autumn.mp3'],
-    files: ['music/autumn'],
-    edits: loopEdit(32, 49.4, 138.0, 92, FASTER),
-  },
-  {
-    use: SLOT_USE.pinch,
-    title: 'Fire Place (from "Winter Lofi")',
-    author: 'HoliznaCC0',
-    ...CC0,
-    page: WINTER_LOFI,
-    sources: winterLofi('02-fire-place'),
-    files: ['music/fire-place'],
-    edits: loopEdit(32, 49.4, 132.0, 99, FASTER + 'E minor up to F minor. '),
-  },
-  {
-    use: SLOT_USE.pinch,
-    title: 'A Little Shade (from "Lofi And Chill")',
-    author: 'HoliznaCC0',
-    ...CC0,
-    page: 'https://holiznacc0.bandcamp.com/album/lofi-and-chill',
-    sources: ['https://raw.githubusercontent.com/Fantasiel/GameJam25/d47829539968f06663f37a59e2eca56677852b63/art/music/HoliznaCC0%20-%20A%20Little%20Shade.mp3'],
-    files: ['music/a-little-shade'],
-    edits: loopEdit(32, 41.2, 130.5, 91, FASTER + 'B minor up to C minor. '),
-  },
+  xmas('menu', 'Silent Night (lofi arrangement)', 'https://en.wikipedia.org/wiki/Silent_Night', 'xmas-silent-night', 'A lofi arrangement of the traditional melody (Franz Xaver Gruber, 1818), public domain', 66),
+  xmas('menu', 'What Child Is This (Greensleeves) (lofi arrangement)', 'https://en.wikipedia.org/wiki/What_Child_Is_This%3F', 'xmas-what-child', 'A lofi arrangement of the traditional melody (traditional English, 16th century), public domain', 68),
+  xmas('menu', 'The First Noel (lofi arrangement)', 'https://en.wikipedia.org/wiki/The_First_Noel', 'xmas-first-noel', 'A lofi arrangement of the traditional melody (traditional English), public domain', 70),
+  xmas('menu', 'Auld Lang Syne (lofi arrangement)', 'https://en.wikipedia.org/wiki/Auld_Lang_Syne', 'xmas-auld-lang-syne', 'A lofi arrangement of the traditional melody (traditional Scottish), public domain', 72),
+  xmas('menu', 'O Come, All Ye Faithful (lofi arrangement)', 'https://en.wikipedia.org/wiki/O_Come,_All_Ye_Faithful', 'xmas-o-come-faithful', 'A lofi arrangement of the traditional melody (John Francis Wade, 1751), public domain', 70),
+  xmas('menu', 'Hot Cocoa (original)', XMAS_SRC, 'xmas-hot-cocoa', 'An original tune and arrangement', 74),
+  xmas('menu', 'Snowed In (original)', XMAS_SRC, 'xmas-snowed-in', 'An original tune and arrangement', 70),
+  xmas('duel', 'Jingle Bells (lofi arrangement)', 'https://en.wikipedia.org/wiki/Jingle_Bells', 'xmas-jingle-bells', 'A lofi arrangement of the traditional melody (James Lord Pierpont, 1857), public domain', 88),
+  xmas('duel', 'Deck the Halls (lofi arrangement)', 'https://en.wikipedia.org/wiki/Deck_the_Halls', 'xmas-deck-the-halls', 'A lofi arrangement of the traditional melody (traditional Welsh), public domain', 86),
+  xmas('duel', 'We Wish You a Merry Christmas (lofi arrangement)', 'https://en.wikipedia.org/wiki/We_Wish_You_a_Merry_Christmas', 'xmas-we-wish-you', 'A lofi arrangement of the traditional melody (traditional English), public domain', 84),
+  xmas('duel', 'Joy to the World (lofi arrangement)', 'https://en.wikipedia.org/wiki/Joy_to_the_World', 'xmas-joy-to-the-world', 'A lofi arrangement of the traditional melody (Lowell Mason, 1839), public domain', 84),
+  xmas('duel', 'Hark! The Herald Angels Sing (lofi arrangement)', 'https://en.wikipedia.org/wiki/Hark!_The_Herald_Angels_Sing', 'xmas-hark-the-herald', 'A lofi arrangement of the traditional melody (Felix Mendelssohn, 1840), public domain', 82),
+  xmas('duel', 'Good King Wenceslas (lofi arrangement)', 'https://en.wikipedia.org/wiki/Good_King_Wenceslas', 'xmas-good-king', 'A lofi arrangement of the traditional melody (Piae Cantiones, 1582), public domain', 86),
+  xmas('duel', 'Angels We Have Heard on High (lofi arrangement)', 'https://en.wikipedia.org/wiki/Angels_We_Have_Heard_on_High', 'xmas-angels-on-high', 'A lofi arrangement of the traditional melody (traditional French), public domain', 84),
+  xmas('duel', 'Night Sleigh (original)', XMAS_SRC, 'xmas-night-sleigh', 'An original tune and arrangement', 88),
+  xmas('duel', 'Ribbons (original)', XMAS_SRC, 'xmas-ribbons', 'An original tune and arrangement', 90),
+  xmas('pinch', 'Carol of the Bells (lofi arrangement)', 'https://en.wikipedia.org/wiki/Carol_of_the_Bells', 'xmas-carol-of-the-bells', 'A lofi arrangement of the traditional melody (Mykola Leontovych, 1914 ("Shchedryk")), public domain', 96),
+  xmas('pinch', 'God Rest Ye Merry, Gentlemen (lofi arrangement)', 'https://en.wikipedia.org/wiki/God_Rest_Ye_Merry,_Gentlemen', 'xmas-god-rest-ye', 'A lofi arrangement of the traditional melody (traditional English), public domain', 94),
+  xmas('pinch', 'We Three Kings (lofi arrangement)', 'https://en.wikipedia.org/wiki/We_Three_Kings', 'xmas-we-three-kings', 'A lofi arrangement of the traditional melody (John Henry Hopkins Jr., 1857), public domain', 92),
+  xmas('pinch', 'O Come, O Come, Emmanuel (lofi arrangement)', 'https://en.wikipedia.org/wiki/O_Come,_O_Come,_Emmanuel', 'xmas-o-come-emmanuel', 'A lofi arrangement of the traditional melody (traditional, 15th century), public domain', 92),
 ];
 
 export const AUDIO_CREDITS: AudioCredit[] = [...MUSIC_CREDITS, ...SFX_CREDITS];
