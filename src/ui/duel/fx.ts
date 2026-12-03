@@ -224,6 +224,8 @@ export class FxDirector {
           h.sfx.play('synchro');
           this.feel('heavy', who);
           for (const u of uids) this.synchroBurst(u);
+          // a big monster lands: the table takes a small thud (the Lab's is stronger, below)
+          this.shakeScreen(LAB ? 0.8 : 0.45);
           return this.wait(STEP.synchro);
         }
         h.sfx.play(method === 'tribute' ? 'tribute' : method === 'normal' ? 'summon' : 'special');
@@ -234,6 +236,7 @@ export class FxDirector {
         }
         // Lab: a monster hitting the table moves the table
         if (LAB) this.shakeScreen(method === 'tribute' ? 0.8 : 0.35);
+        else if (method === 'tribute') this.shakeScreen(0.45);
         return this.wait(method === 'tribute' ? STEP.tribute : STEP.summon);
       }
       case 'activate': {

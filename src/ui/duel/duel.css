@@ -2959,3 +2959,47 @@
   .duel-root .pp .pp-avatar { animation: none !important; transition: none; }
 }
 .duel-root .btn--phase i { font-style: normal; }
+
+/* =====================================================================
+   Duel feel: bigger cards on phones, a hand that shows what you can play, stats you can read.
+   board.ts sets --zw and --gap with --cw (narrow screens: zones hug their cards).
+   ===================================================================== */
+/* Tighter zones: a Defense Position card lies across its zone without covering the next one. */
+.stage--compact .dc.is-def .dc-rot { transform: rotate(-90deg) scale(0.74); }
+.stage--compact .dc.is-def .dc-shadow { scale: 0.74; }
+.stage--compact .dc.is-def.can-act .dc-fx::before,
+.stage--compact .dc.is-def.is-target .dc-fx::before { inset: 18% -8%; }
+.stage--compact .dc.is-def .dc-stat { bottom: calc(var(--cw) * 0.3); }
+
+/* ATK/DEF on the field: never smaller than 9px. On phones the number that counts is big and the other one small:
+   ATK for a monster in Attack Position, DEF for one in Defense Position. */
+.duel-root .dc-stat {
+  font-size: max(9px, calc(var(--cw) * 0.16));
+  padding: 1px max(3px, calc(var(--cw) * 0.06));
+  letter-spacing: -0.01em;
+}
+.stage--compact .dc-stat { font-size: max(10px, calc(var(--cw) * 0.2)); padding: 1px 4px; }
+.stage--compact .dc:not(.is-def) .st-def,
+.stage--compact .dc.is-def .st-atk { font-size: 0.72em; font-weight: 700; opacity: 0.7; }
+.stage--compact .st-sep { margin: 0 1px; }
+
+/* Your hand while you choose a play: cards you can use stand up and glow; the rest step back. */
+.duel-root.awaiting-action .hand-me .dc:not(.can-act) .yc { filter: brightness(0.6) saturate(0.6); }
+.duel-root.awaiting-action .hand-me .dc.can-act {
+  translate: 0 calc(var(--hw) * -0.1);
+  transition: transform calc(200ms * var(--sp)) var(--ef-ease-out), translate calc(240ms * var(--sp)) var(--ease-spring, var(--ef-ease-out));
+}
+.duel-root.awaiting-action .hand-me .dc.can-act .yc {
+  box-shadow: 0 0 0 2px #f1dca0, 0 0 14px 2px rgba(241, 220, 160, 0.45), 0 10px 22px rgba(0, 0, 0, 0.6);
+  animation: handReady 2.4s ease-in-out infinite;
+}
+.duel-root.awaiting-action .hand-me .dc.can-act .dc-fx::before { display: none; }
+@keyframes handReady {
+  50% { box-shadow: 0 0 0 2px #f8e7b6, 0 0 22px 5px rgba(241, 220, 160, 0.6), 0 10px 22px rgba(0, 0, 0, 0.6); }
+}
+/* Cards on the field you can use: the same warm ring, so "can I do something?" has one answer everywhere. */
+.duel-root.awaiting-action .side .dc.can-act .yc { box-shadow: 0 0 0 2px #f1dca0, 0 0 12px 2px rgba(241, 220, 160, 0.4); }
+
+@media (prefers-reduced-motion: reduce) {
+  .duel-root.awaiting-action .hand-me .dc.can-act .yc { animation: none; }
+}

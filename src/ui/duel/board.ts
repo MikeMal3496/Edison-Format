@@ -213,20 +213,33 @@ export class BoardView {
     const flat = typeof matchMedia === 'function' && matchMedia('(orientation: landscape) and (max-height: 500px)').matches;
     const mid = flat ? 0.16 : 0.42;
     const oppPeek = flat ? 0.3 : 0.55;
-    const unitW = 7 * 1.16 + 6 * 0.08 + (compact ? 0.3 : 2 * 0.86);
-    const unitH = 4 * RATIO * 1.03 + 0.16 + mid + 0.82 * RATIO * oppPeek + 1.08 * RATIO * 0.76 + 0.2;
+    // Narrow screens are short of width, not height: the zones hug their cards (zone 1.04 card widths, a thin gap)
+    // so the cards come out about 15% bigger than with the roomy desktop spacing.
+    const zoneK = compact ? 1.04 : 1.16;
+    const gapK = compact ? 0.05 : 0.08;
+    const unitW = 7 * zoneK + 6 * gapK + (compact ? 0.1 : 2 * 0.86);
+    const unitH = 4 * RATIO * 1.03 + 2 * gapK + mid + 0.82 * RATIO * oppPeek + 1.08 * RATIO * 0.76 + 0.2;
     const cw = Math.max(34, Math.min(170, Math.floor(Math.min(r.width / unitW, r.height / unitH))));
     this.cw = cw;
     const s = this.stage.style;
     s.setProperty('--cw', `${cw}px`);
     s.setProperty('--ch', `${(cw * RATIO).toFixed(2)}px`);
-    const boardH = 4 * cw * RATIO * 1.03 + cw * 0.16 + cw * mid;
+    s.setProperty('--zw', `${(cw * zoneK).toFixed(2)}px`);
+    s.setProperty('--gap', `${(cw * gapK).toFixed(2)}px`);
+    const boardH = 4 * cw * RATIO * 1.03 + cw * 2 * gapK + cw * mid;
     const topRes = 0.82 * cw * RATIO * oppPeek;
-    // Tall, narrow screens (phones in portrait) get a bigger, fully visible hand.
+    // Tall, narrow screens (phones in portrait) get a bigger, fully visible hand. It grows into the height the board
+    // can't use (up to 1.9 card widths), so your own cards are the biggest thing on the screen.
     const tallPhone = r.width < 520 && r.height > r.width * 1.05;
-    this.handScale = tallPhone ? 1.6 : 1.08;
+    const handRow = cw * RATIO * 1.02;
+    let handScale = tallPhone ? 1.6 : 1.08;
+    if (tallPhone) {
+      const spare = r.height - topRes - handScale * handRow - boardH;
+      handScale += Math.max(0, Math.min(0.3, (spare * 0.5) / handRow));
+    }
+    this.handScale = handScale;
     this.stage.classList.toggle('stage--tall', tallPhone);
-    const botRes = tallPhone ? this.handScale * cw * RATIO * 1.02 : 1.08 * cw * RATIO * 0.76;
+    const botRes = tallPhone ? this.handScale * handRow : 1.08 * cw * RATIO * 0.76;
     const free = r.height - topRes - botRes - boardH;
     s.setProperty('--board-top', `${Math.max(0, topRes + free * 0.45).toFixed(1)}px`);
     this.stage.classList.toggle('stage--compact', compact);
@@ -538,8 +551,13 @@ export class BoardView {
       const cards = [...hand.children].filter((x) => x.classList.contains('dc')) as HTMLElement[];
       const n = cards.length;
       const isMe = p === this.cfg.me;
-      const cardW = this.cw * (isMe ? this.handScale : 0.82);
-      const maxW = this.stage.clientWidth * (isMe ? (this.handScale > 1.08 ? 0.9 : 0.7) : 0.6);
+      const tall = isMe && this.handScale > 1.08;
+      const maxW = this.stage.clientWidth * (isMe ? (tall ? 0.9 : 0.7) : 0.6);
+      let cardW = this.cw * (isMe ? this.handScale : 0.82);
+      // The portrait hand is as big as it can be while each card still shows over half its width (its middle stays
+      // tappable): a full hand shrinks toward 1.3 card widths.
+      if (tall && n > 1) cardW = Math.max(this.cw * 1.3, Math.min(cardW, maxW / (1 + (n - 1) * 0.55)));
+      if (isMe) hand.style.setProperty('--hw', tall ? `${cardW.toFixed(1)}px` : '');
       const natural = n * cardW + (n - 1) * cardW * 0.06;
       let ml = cardW * 0.06;
       if (n > 1 && natural > maxW) ml = (maxW - n * cardW) / (n - 1);
