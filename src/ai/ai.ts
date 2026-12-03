@@ -42,13 +42,42 @@ export interface SkillProfile {
   trapHappy: number;
   /** Lowest score at which it chains a response. */
   responseThreshold: number;
+  /**
+   * Plays around a wipe: when it is already ahead on board and the opponent has Set Spells/Traps (Torrential Tribute,
+   * Mirror Force...), it keeps the next monster in hand instead of adding it to the field.
+   */
+  holdBack: boolean;
+  /** Play style, -1 (control: sets, waits, holds back) to +1 (aggressive: attacks, summons, ignores the backrow). */
+  aggression: number;
+  /** Chance per turn to Set a Normal Spell it cannot use yet, so its backrow looks bigger (still usable later). */
+  bluff: number;
 }
 
 export const PROFILES: Record<Difficulty, SkillProfile> = {
-  easy: { noise: 2, missResponse: 0.3, forgetTrigger: 0.15, memory: false, baitAttacks: false, respectsBackrow: false, trapHappy: 0.5, responseThreshold: 30 },
-  normal: { noise: 1, missResponse: 0.05, forgetTrigger: 0.03, memory: true, baitAttacks: true, respectsBackrow: true, trapHappy: 0, responseThreshold: 30 },
-  hard: { noise: 0.3, missResponse: 0, forgetTrigger: 0, memory: true, baitAttacks: true, respectsBackrow: true, trapHappy: 0, responseThreshold: 28 },
+  easy: { noise: 2, missResponse: 0.3, forgetTrigger: 0.15, memory: false, baitAttacks: false, respectsBackrow: false, trapHappy: 0.5, responseThreshold: 30, holdBack: false, aggression: 0, bluff: 0 },
+  normal: { noise: 1, missResponse: 0.05, forgetTrigger: 0.03, memory: true, baitAttacks: true, respectsBackrow: true, trapHappy: 0, responseThreshold: 30, holdBack: true, aggression: 0, bluff: 0 },
+  hard: { noise: 0.3, missResponse: 0, forgetTrigger: 0, memory: true, baitAttacks: true, respectsBackrow: true, trapHappy: 0, responseThreshold: 28, holdBack: true, aggression: 0, bluff: 0 },
 };
+
+/**
+ * How a person likes to play, on top of how well they play (the Locals regulars each have one, see
+ * src/locals/regulars.ts):
+ *   - aggressive: summons and attacks every turn, Attack Position, swings into Set cards, never holds a monster back;
+ *   - control: sets monsters, waits behind its Traps, holds back as soon as the opponent has a Set card;
+ *   - bluffer: Sets Normal Spells it cannot use yet so its backrow looks live (balanced otherwise).
+ */
+export type PlayStyle = 'balanced' | 'aggressive' | 'control' | 'bluffer';
+export const STYLES: Record<PlayStyle, Partial<SkillProfile>> = {
+  balanced: {},
+  aggressive: { aggression: 1, holdBack: false, respectsBackrow: false },
+  control: { aggression: -1 },
+  bluffer: { bluff: 0.6 },
+};
+export const STYLE_LABEL: Record<PlayStyle, string> = { balanced: 'Balanced', aggressive: 'Aggressive', control: 'Control', bluffer: 'Bluffer' };
+
+export function profileFor(difficulty: Difficulty, style: PlayStyle = 'balanced'): SkillProfile {
+  return { ...PROFILES[difficulty], ...STYLES[style] };
+}
 
 /**
  * Test hook: card AI hints that throw are skipped silently in play (the AI just scores them 0);
@@ -72,7 +101,10 @@ export class AIController implements PlayerController {
   private seen = new Map<number, number>();
   /** Set when the last chooseResponse call missed the window (the look-ahead AI keeps the miss). */
   protected missedLast = false;
-  readonly profile: SkillProfile;
+  profile: SkillProfile;
+  /** Turn a bluff Set was decided for (one roll per turn). */
+  private bluffTurn = -1;
+  private bluffing = false;
 
   /** Remember what the opponent showed: face-up monsters (until they move) and revealed cards in their hand. */
   protected observe(game: Game, p: PlayerId) {
@@ -89,9 +121,10 @@ export class AIController implements PlayerController {
   constructor(
     public difficulty: Difficulty = 'normal',
     seed = Math.floor(Math.random() * 1e9),
+    public style: PlayStyle = 'balanced',
   ) {
     this.rng = new Rng(seed);
-    this.profile = PROFILES[difficulty];
+    this.profile = profileFor(difficulty, style);
   }
 
   // ------------------------------------------------------------ helpers
@@ -263,6 +296,9 @@ export class AIController implements PlayerController {
         if (a.to === 'battle') {
           return this.hasGoodAttack(game, p) ? 8 : -1;
         }
+        // count lethal before giving up the Battle Phase
+        if (a.to !== 'main2' && a.to !== 'end') return 1;
+        if (game.phase === 'battle' && this.lethalOnBoard(game, p)) return -1;
         if (a.to === 'main2') return 2;
         return 1;
       }
@@ -301,8 +337,10 @@ export class AIController implements PlayerController {
         const def = game.getDef(c);
         const oppBest = this.bestOppAtk(game, p);
         if (c.pos === 'def') {
-          // switch to attack if it can attack well in main1
-          if (game.phase === 'main1' && atk > oppBest && atk >= def - 300) return 18;
+          // counting lethal: with this monster swinging too, the attacks on board finish the duel
+          if (game.phase === 'main1' && game.turn > 1 && this.lethalOnBoard(game, p, c)) return 90;
+          // switch to attack if it can attack well in main1 (an aggressive player does it a little more readily)
+          if (game.phase === 'main1' && atk > oppBest - this.profile.aggression * 200 && atk >= def - 300) return 18;
           return -1;
         }
         if (game.phase === 'main2' && atk < oppBest) return def > atk ? 14 : 10;
@@ -346,7 +384,56 @@ export class AIController implements PlayerController {
       return -1;
     }
     if (c.data.stype === 'field') return game.players[p].fzone ? -1 : 5;
+    // a bluff: Set a Normal Spell it cannot use yet in Main Phase 2, so the backrow looks live (it can still be
+    // activated from the field on a later turn)
+    if (c.data.stype === 'normal' && game.phase === 'main2' && free > 1 && this.wantsBluff(game, p)) return 6;
     return -1;
+  }
+
+  /** One decision per turn: does this player Set a bluff (only with fewer than 2 Set cards of its own)? */
+  private wantsBluff(game: Game, p: PlayerId): boolean {
+    if (this.profile.bluff <= 0) return false;
+    if (game.spellTraps(p).filter((x) => !x.faceUp).length >= 2) return false;
+    if (this.bluffTurn !== game.turn) {
+      this.bluffTurn = game.turn;
+      this.bluffing = this.rng.next() < this.profile.bluff;
+    }
+    return this.bluffing;
+  }
+
+  /**
+   * The opponent has no monsters and the attacks we have on board (plus `extra`, a Defense Position monster we would
+   * switch) deal at least their Life Points.
+   */
+  protected lethalOnBoard(game: Game, p: PlayerId, extra?: CardInstance): boolean {
+    const o = game.opp(p);
+    if (game.monsters(o).length) return false;
+    let dmg = 0;
+    for (const m of game.monsters(p)) {
+      if (m === extra) {
+        if (m.faceUp && !game.queryCard(m, 'cannotAttack') && m.attacksThisTurn === 0) dmg += game.getAtk(m);
+      } else if (game.canAttack(m)) dmg += game.getAtk(m);
+    }
+    return dmg > 0 && dmg >= game.players[o].lp;
+  }
+
+  /**
+   * Playing around a wipe: we already have 2+ monsters and the stronger board, and the opponent has Set cards (2+, or
+   * 1 for a control player). Another monster only adds to what one Torrential Tribute / Mirror Force takes.
+   */
+  protected shouldHoldBack(game: Game, p: PlayerId): boolean {
+    if (!this.profile.holdBack) return false;
+    const o = game.opp(p);
+    const mine = game.monsters(p);
+    if (mine.length < 2) return false;
+    const sets = game.spellTraps(o).filter((c) => !c.faceUp).length;
+    if (sets < (this.profile.aggression < 0 ? 1 : 2)) return false;
+    const myBest = Math.max(0, ...game.faceUpMonsters(p).map((m) => game.getAtk(m)));
+    const theirBest = Math.max(0, ...game.faceUpMonsters(o).map((m) => game.getAtk(m)));
+    if (theirBest >= myBest) return false;
+    // going for game: never hold back
+    const dmg = game.monsters(p).filter((m) => game.canAttack(m)).reduce((a, m) => a + game.getAtk(m), 0);
+    return dmg < game.players[o].lp;
   }
 
   private monsterScoreOnField(game: Game, c: CardInstance) {
@@ -400,7 +487,12 @@ export class AIController implements PlayerController {
     // A negative hint vetoes the face-up Normal Summon (e.g. a mandatory "on summon" effect that would hit our own cards).
     if (summonBonus < 0 && !set) return -1;
     if (summonBonus > 0) return set ? 5 : 35 + summonBonus + ai / 100 - tribLoss / 200;
+    // ahead on board into a Set backrow: keep the monster in hand (a Flip monster or a summon trigger still has value)
+    if (!isFlip && !hasSummonTrigger && this.shouldHoldBack(game, p)) return 0; // 0: below passing, the look-ahead may still try it
+    const style = this.profile.aggression;
     if (set) {
+      // a control player Sets more readily, an aggressive one would rather summon
+      if (style !== 0 && !isFlip && !hasSummonTrigger) return this.setScoreBase(atk, def, oppBest) - style * 10;
       if (isFlip) return 45 + ai / 100;
       if (hasSummonTrigger) return 5;
       if (atk < oppBest && def >= 1200) return 38 + def / 200;
@@ -413,9 +505,20 @@ export class AIController implements PlayerController {
     // A monster that stops adding cards from the Deck (Thunder King Rai-Oh) comes after our own searches this turn.
     const locksSearch = (c.data.effects ?? []).some((e) => e.kind === 'continuous' && (e.mods ?? []).some((m) => m.q === 'cannotAddFromDeck'));
     if (locksSearch && game.players[p].hand.some((h) => h !== c && (h.data.effects ?? []).some((e) => e.kind === 'activate' && (e.categories ?? []).includes('search')))) s -= 30;
-    if (atk < oppBest && !hasSummonTrigger && game.phase === 'main1') s -= 15;
+    // an aggressive player summons face-up to swing; a weaker monster face-up in Main Phase 1 only feeds an attack
+    if (style > 0 && atk >= 1000) s += style * 8;
+    else if (atk < oppBest && !hasSummonTrigger && game.phase === 'main1') s -= 15;
+    else if (style < 0 && !hasSummonTrigger) s -= 8;
     // keep the tuner for a synchro if there is a non-tuner on board
     return s;
+  }
+
+  /** The Set score of a monster without a Flip effect or a summon trigger (same as the balanced rules above). */
+  private setScoreBase(atk: number, def: number, oppBest: number) {
+    if (atk < oppBest && def >= 1200) return 38 + def / 200;
+    if (atk < oppBest) return 32;
+    if (atk < 1200 && def >= atk) return 30;
+    return 8;
   }
 
   /** Would Normal Summoning `c` give us a Synchro Summon with what's on the field? */
@@ -521,7 +624,8 @@ export class AIController implements PlayerController {
         continue;
       }
       if (!t.faceUp) {
-        const guess = 1500;
+        // an aggressive player swings into a face-down monster with less
+        const guess = 1500 - Math.max(0, this.profile.aggression) * 200;
         if (atk >= 1900 || (atk > guess && this.difficulty !== 'easy')) consider(t, 30 + atk / 200);
         else if (this.difficulty === 'easy' && atk >= 1500) consider(t, 20);
         continue;
@@ -543,7 +647,7 @@ export class AIController implements PlayerController {
     if (best && (best as { score: number }).score > 0) {
       // with many set cards behind, slightly less eager (a beginner does not think about them)
       const sets = this.profile.respectsBackrow ? game.spellTraps(opp).filter((c) => !c.faceUp).length : 0;
-      (best as { score: number }).score -= sets * 2;
+      (best as { score: number }).score -= sets * (2 - this.profile.aggression);
       return best;
     }
     return null;
@@ -706,6 +810,9 @@ export class AIController implements PlayerController {
     else if (!canStillAttack && atk < 1600 && oppHasMonsters) pos = 'def';
     else if (atk < 1000 && oppHasMonsters) pos = 'def';
     else if (atk === 0 && def > 0) pos = 'def';
+    // an aggressive player stays in Attack Position with anything that can trade; a control player turtles
+    if (this.profile.aggression > 0 && pos === 'def' && game.turnPlayer === p && atk >= 1400 && atk >= oppBest - 200) pos = 'atk';
+    if (this.profile.aggression < 0 && pos === 'atk' && game.turnPlayer === p && !canStillAttack && def >= atk) pos = 'def';
     // Synchro / fusion material fodder that will be used immediately stays in attack (harmless either way).
     if (card.isToken && pos === 'atk' && atk === 0) pos = 'def';
     if (!allowed.includes(pos)) return allowed[0];
@@ -722,8 +829,8 @@ export class AIController implements PlayerController {
   }
 }
 
-export function createAI(difficulty: Difficulty = 'normal', seed?: number) {
-  return new AIController(difficulty, seed);
+export function createAI(difficulty: Difficulty = 'normal', seed?: number, style: PlayStyle = 'balanced') {
+  return new AIController(difficulty, seed, style);
 }
 
 export type { EffectDef };

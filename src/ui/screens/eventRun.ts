@@ -49,6 +49,7 @@ import {
 } from '../../events';
 import { computeStandings } from '../../locals/swiss';
 import type { LocalsMatch, LocalsStanding } from '../../locals/types';
+import { styleOf } from '../../locals/regulars';
 import { topRoundLabel } from '../../tournament/swiss';
 import type { DuelSide } from '../duel/api';
 import { getSettings } from '../settings';
@@ -56,7 +57,7 @@ import { playmatById } from '../theme/playmats';
 import { ctaButton, lobbySection, stickyBar } from './components';
 import { confirmDialog, h, icon, segmented, toast, type Child } from './dom';
 import { sleevePreview } from './ext';
-import { avatar, deckArtEl, listLine, timer, toTop } from './locals';
+import { avatar, deckArtEl, listLine, styleLine, timer, toTop } from './locals';
 import { labVenue } from '../../lab/art';
 import { runMatch, type MatchSetup } from './match';
 import { reconcileActiveDuel, type SavedDuel } from '../duel/resume';
@@ -277,9 +278,10 @@ export function eventRunScreen(r: EventRun, autoResume = false): Screen {
           h('b', { class: 'lx-deckinfo-name' }, deckLabel(opp)),
           h('span', { class: 'lx-deckinfo-list' }, listLine(opp.deck, deckLabel(opp))),
           opp.blurb ? h('p', { class: 'lx-deckinfo-blurb' }, opp.blurb) : null,
+          styleLine(opp),
           strength,
         )
-      : h('div', { class: 'lx-deckinfo' }, h('span', { class: 'lx-k' }, 'Their deck'), h('b', { class: 'lx-deckinfo-name is-hidden' }, 'Face down'), strength, opp.blurb ? h('p', { class: 'lx-deckinfo-blurb' }, opp.blurb) : null);
+      : h('div', { class: 'lx-deckinfo' }, h('span', { class: 'lx-k' }, 'Their deck'), h('b', { class: 'lx-deckinfo-name is-hidden' }, 'Face down'), strength, opp.blurb ? h('p', { class: 'lx-deckinfo-blurb' }, opp.blurb) : null, styleLine(opp));
     const offer = revealed && m.result == null ? humanIdOffer(r) : null;
     return h(
       'section',
@@ -735,7 +737,7 @@ export function eventRunScreen(r: EventRun, autoResume = false): Screen {
     const meA = m.a === r.humanId;
     const sides: [DuelSide, DuelSide] = [
       { name: me.name, deck: toDeckList(me.deck), avatar: s.avatar, sleeve: s.sleeve, control: 'human', title: me.deck.name },
-      { name: opp.name, deck: toDeckList(opp.deck), avatar: opp.avatar, sleeve: opp.sleeve, control: opp.difficulty, title: deckLabel(opp) },
+      { name: opp.name, deck: toDeckList(opp.deck), avatar: opp.avatar, sleeve: opp.sleeve, control: opp.difficulty, style: styleOf(opp), title: deckLabel(opp) },
     ];
     const where = m.stage === 'top' ? m.label : `Round ${m.round} · Table ${m.table}`;
     // Big events put their own mat on the table (both halves); a National Champion keeps theirs.

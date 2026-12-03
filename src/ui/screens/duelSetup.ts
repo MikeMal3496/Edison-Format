@@ -1,5 +1,5 @@
 // "Duel vs AI" setup screen, and the "Watch AI vs AI" exhibition setup.
-import { recordRivalMatch, regularById } from '../../locals';
+import { recordRivalMatch, regularById, styleOf } from '../../locals';
 import type { Difficulty } from '../../ai/ai';
 import { PREMADE_DECKS } from '../../decks';
 import type { DuelSide } from '../duel/api';
@@ -248,7 +248,7 @@ export async function playVsAI(mine: DeckInfo, opp: DeckInfo, persona: PersonaSt
   const s = getSettings();
   const sides: [DuelSide, DuelSide] = [
     { name: s.playerName, deck: toDeckList(mine), avatar: s.avatar, sleeve: s.sleeve, control: 'human', title: mine.name },
-    { name: persona.name, deck: toDeckList(opp), avatar: persona.avatar, sleeve: randomSleeve(), control: persona.difficulty, title: opp.name },
+    { name: persona.name, deck: toDeckList(opp), avatar: persona.avatar, sleeve: randomSleeve(), control: persona.difficulty, style: styleOf({ regular: rivalId }), title: opp.name },
   ];
   const meta: VsAIMeta = { mine: mine.key, mineName: mine.name, opp: opp.key, oppName: opp.name, persona: { ...persona }, ranked, rivalId };
   const setup: MatchSetup = {

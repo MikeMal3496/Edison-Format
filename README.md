@@ -39,13 +39,21 @@ and works offline.
   SJC Edison and the Edison community.
 - **AI opponents**: easy, normal and hard. Normal and Hard look ahead (`src/ai/planner.ts`): before a Main
   Phase play or a response they try their best few options in copies of the duel, play on through the next turn,
-  and keep the one that leaves the better board. They don't cheat: in the copies the Decks are reshuffled and your
-  hand and set cards are guesses drawn from your deck's unseen cards. In mirror matches Hard beats the old AI 66%
+  and keep the one that leaves the better board. They don't cheat: in the copies the Decks are reshuffled, and your
+  hand and set cards are guessed from a read of your deck (`src/ai/read.ts`): the known 2010 decks, real tournament
+  lists included, that best explain the cards you have shown. Show Icarus Attack and a Blackwing and they expect
+  Blackwing cards; play something they don't recognise and they fall back to generic 2010 guesses. In mirror matches Hard beats the old AI 66%
   of the time and Normal 59% (`npm run test:ai`).
   Each level plays like a real duelist of that level (`PROFILES` in `src/ai/ai.ts`): Easy makes a beginner's
   mistakes (forgets a "you can" trigger, misses a chance to chain, springs a Trap on the first monster it sees,
   swings with its best monster first into Set cards). Normal and Hard attack into a Set backrow with their least
   valuable monster first to draw out the Trap, and remember cards you searched until those cards move.
+  They also play around your backrow: when already ahead on board they keep the next monster in hand rather than
+  feed it to Torrential Tribute or Mirror Force, they count lethal (switching a monster to attack for game), and
+  they Mystical Space Typhoon a card you just Set in your End Phase.
+- **Play styles**: the Locals regulars each play their own way (`STYLES` in `src/ai/ai.ts`). Aggressive players
+  summon and swing every turn, control players Set and wait behind their Traps, and Gus bluffs with Set cards that
+  may be nothing. The pre-match screen tells you who you're sitting down with.
 - **Duel screen**: portrait and landscape layouts, card previews, chain display, duel log,
   graveyard viewer that says when a card's effect can be used, a target picker that shows whose
   card and which zone, and an explanation when a card can't be used right now. "Smart" response

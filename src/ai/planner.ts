@@ -12,10 +12,12 @@
 //   - both Decks are shuffled again and the copy's random numbers are reseeded (no peeking at the next draw);
 //   - the opponent's hand and their face-down monsters the AI has not seen face up become a plain stand-in (Dark
 //     Rabbit, a vanilla 1100/1500);
-//   - each of their set Spells/Traps becomes a guess drawn from what was commonly set in 2010 (Bottomless Trap Hole,
-//     Solemn Judgment, Torrential Tribute, Mirror Force, Dimensional Prison, Mystical Space Typhoon, Book of Moon…,
-//     and some bluffs), and the opponent in the copy plays its guesses the way the heuristic AI would. Each candidate
-//     is tried against a couple of different guesses and the scores averaged.
+//   - their hidden cards are dealt from a read of their deck (ai/read.ts): the known 2010 decks that best explain the
+//     cards they have shown (GY, banished, face-up cards, cards revealed to the hand). With nothing shown yet that is
+//     the metagame; when what they showed fits no known deck, each Set Spell/Trap becomes a generic 2010 guess
+//     (Bottomless Trap Hole, Solemn Judgment, Torrential Tribute, Mirror Force…, and some bluffs) and the rest a plain
+//     stand-in. The opponent in the copy plays its guesses the way the heuristic AI would. Each candidate is tried
+//     against a couple of different guesses and the scores averaged.
 // The choice depends only on the duel and the AI's seed (never on the clock), so resuming and undoing replay the same
 // AI plays (engine/undo.ts).
 import type { CardInstance } from '../engine/card';
@@ -25,7 +27,19 @@ import { RecordingController, cardRef, stateDigest, type Decision } from '../eng
 import { Rng } from '../engine/rng';
 import type { PlayerId } from '../engine/types';
 import { findCard } from '../cards';
-import { AIController, type Difficulty } from './ai';
+import { AIController, type Difficulty, type PlayStyle } from './ai';
+import { readDeck, sampleDeck, unseenCards } from './read';
+
+/** Where the look-ahead's guesses at the opponent's hidden cards come from: a read of their deck from the cards they
+ *  have shown (like a player), their actual unseen cards (an upper bound, for tests), or generic 2010 picks. */
+export type GuessMode = 'read' | 'deck' | 'generic';
+export interface PlannerOptions {
+  width?: number;
+  guesses?: number;
+  horizon?: number;
+  guess?: GuessMode;
+  style?: PlayStyle;
+}
 
 // ---------------------------------------------------------------- recording both seats
 
@@ -124,17 +138,22 @@ export class PlannerAI extends AIController {
   /** Copies that failed (replay drift, crash) or did not match the real duel at the decision. */
   simFails = 0;
 
+  private width: number;
+  private guesses: number;
+  /** Turns played out in a copy: 1 = to the end of the AI's turn, 2 = through the opponent's next turn too. */
+  private horizon: number;
+  private guess: GuessMode;
+
   constructor(
     difficulty: Difficulty = 'normal',
     private seed = Math.floor(Math.random() * 1e9),
-    private width = LOOKAHEAD[difficulty],
-    private guesses = GUESSES[difficulty] || 1,
-    /** Turns played out in a copy: 1 = to the end of the AI's turn, 2 = through the opponent's next turn too. */
-    private horizon = HORIZON[difficulty] || 1,
-    /** Guess hidden cards from the opponent's own unseen cards (their decklist) instead of generic 2010 picks. */
-    private fromDeck = true,
+    opts: PlannerOptions = {},
   ) {
-    super(difficulty, seed);
+    super(difficulty, seed, opts.style ?? 'balanced');
+    this.width = opts.width ?? LOOKAHEAD[difficulty];
+    this.guesses = opts.guesses ?? (GUESSES[difficulty] || 1);
+    this.horizon = opts.horizon ?? (HORIZON[difficulty] || 1);
+    this.guess = opts.guess ?? 'read';
   }
 
   async chooseAction(game: Game, p: PlayerId, actions: Action[]): Promise<Action> {
@@ -191,7 +210,7 @@ export class PlannerAI extends AIController {
     // the duel, the seat, where in the duel, the board right now (two duels can share a seed), and which AI is asking
     // (two look-ahead AIs in one duel, or the same duel replayed with the seats swapped, must not share answers)
     const last = (l: Decision[]) => (l.length ? l[l.length - 1].h : '');
-    const key = `${kind}:${game.options.seed}:${p}:${plan.logs[0].length}:${plan.logs[1].length}:${last(plan.logs[0])}:${last(plan.logs[1])}:${stateDigest(game)}:${n}:${this.seed}:${this.width}.${this.guesses}.${this.horizon}.${this.fromDeck ? 1 : 0}`;
+    const key = `${kind}:${game.options.seed}:${p}:${plan.logs[0].length}:${plan.logs[1].length}:${last(plan.logs[0])}:${last(plan.logs[1])}:${stateDigest(game)}:${n}:${this.seed}:${this.width}.${this.guesses}.${this.horizon}.${this.guess}.${this.style}`;
     const duel = `${game.options.seed}:${plan.decks[0].main.length}:${plan.decks[1].main.length}`;
     const memo = memoGet(duel, key);
     if (memo !== undefined) return memo;
@@ -239,12 +258,12 @@ export class PlannerAI extends AIController {
     let injected = false;
     let failed = false;
     const knows = (c: CardInstance) => this.knows(c);
-    const fromDeck = this.fromDeck;
+    const mode = this.guess;
     // the copy has reached this decision: hide what the AI cannot know, then give the candidate
     const arrive = (g: Game) => {
       injected = true;
       if (g.allCards.length !== liveCards || stateDigest(g) !== liveDigest) failed = true;
-      hideUnknown(live, g, p, sampleSeed, knows, fromDeck);
+      hideUnknown(live, g, p, sampleSeed, knows, mode);
     };
     const mine: PlayerController = new Proxy(policy, {
       get(t, k) {
@@ -333,7 +352,23 @@ function guessSet(rng: Rng) {
   return findCard(SET_GUESSES[0][0]);
 }
 
-function hideUnknown(live: Game, copy: Game, p: PlayerId, seed: number, knows: (c: CardInstance) => boolean, fromDeck: boolean) {
+/** Names of the opponent's cards the AI has seen and still can see or remembers: GY, face-up banished, face-up on the
+ *  field, revealed or remembered in the hand, face-down monsters it saw face up. */
+export function shownNames(g: Game, o: PlayerId, knows: (c: CardInstance) => boolean): string[] {
+  const out: string[] = [];
+  for (const c of g.allCards) {
+    if (c.owner !== o || c.isToken) continue;
+    const shown =
+      c.location === 'grave' ||
+      (c.location === 'banished' && c.faceUp) ||
+      ((c.location === 'mzone' || c.location === 'szone' || c.location === 'fzone') && (c.faceUp || knows(c))) ||
+      (c.location === 'hand' && (c.revealedUntil >= g.turn || knows(c)));
+    if (shown) out.push(c.printedData.name);
+  }
+  return out;
+}
+
+function hideUnknown(live: Game, copy: Game, p: PlayerId, seed: number, knows: (c: CardInstance) => boolean, mode: GuessMode) {
   const rng = new Rng(seed ^ 0x2545f491);
   copy.rng = new Rng(rng.int(2 ** 31));
   rng.shuffle(copy.players[p].deck);
@@ -345,7 +380,42 @@ function hideUnknown(live: Game, copy: Game, p: PlayerId, seed: number, knows: (
   const hiddenST = op.szone.filter((c): c is CardInstance => !!c && !c.faceUp);
   // cards revealed this turn, or that the AI remembers them adding to the hand openly, stay what they are
   const hand = op.hand.filter((c) => c.revealedUntil < copy.turn && !knows(liveOf(c) ?? c));
-  if (fromDeck) {
+  if (mode === 'read') {
+    const seen = shownNames(live, o, knows);
+    const read = readDeck(seen);
+    const deck = read.confident ? sampleDeck(read, rng.next()) : undefined;
+    if (deck) {
+      const pool = unseenCards(deck, seen);
+      rng.shuffle(pool);
+      const spare = pool.slice();
+      const take = (want: (d: (typeof pool)[number]) => boolean) => {
+        const i = pool.findIndex(want);
+        return i < 0 ? undefined : pool.splice(i, 1)[0];
+      };
+      const next = () => pool.shift() ?? (spare.length ? spare[rng.int(spare.length)] : undefined);
+      const mon = findCard(HIDDEN_MONSTER);
+      for (const c of hiddenMon) {
+        const d = take((x) => x.kind === 'monster') ?? mon;
+        if (d) c.data = d;
+      }
+      for (const c of hiddenST) {
+        const d = take((x) => x.kind !== 'monster') ?? guessSet(rng);
+        if (d) c.data = d;
+      }
+      for (const c of hand) {
+        const d = next();
+        if (d) c.data = d;
+      }
+      rng.shuffle(op.deck);
+      for (const c of op.deck) {
+        const d = next();
+        if (d) c.data = d;
+      }
+      return;
+    }
+    // what they showed fits no known deck: generic guesses below
+  }
+  if (mode === 'deck') {
     // deal them again from that same pool: right card types for the zones, right count, unknown order
     const pool = [...hand, ...op.deck, ...hiddenMon, ...hiddenST].map((c) => c.printedData);
     rng.shuffle(pool);
@@ -435,6 +505,6 @@ function yieldToUI() {
 }
 
 /** The AI for a seat: look-ahead on Normal and Hard (only in a plannable game, see planGame). */
-export function createPlayerAI(difficulty: Difficulty = 'normal', seed?: number): AIController {
-  return new PlannerAI(difficulty, seed);
+export function createPlayerAI(difficulty: Difficulty = 'normal', seed?: number, style: PlayStyle = 'balanced'): AIController {
+  return new PlannerAI(difficulty, seed, { style });
 }

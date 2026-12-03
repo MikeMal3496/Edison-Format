@@ -51,8 +51,14 @@ spell('Mystical Space Typhoon', 'quickplay', {
           if (top && top.player === ctx.opp && top.isCardActivation && stLingers(top.card) && good.includes(top.card)) return 80;
           // don't fire just because a window opened (their Normal Spell, an attack...)
           if (top) return 0;
-          // clear their backrow before attacking, or hit a Set card in their End Phase
-          if (ctx.isMyTurn && ctx.phase === 'main1' && good.some((c) => !c.faceUp)) return 40;
+          // AI timing only (not a rules matter): clear their backrow before we commit (we have a monster to attack with or
+          // to summon), or hit a Set card in their End Phase, best one they Set this turn: it cannot be activated
+          // until our turn, so their End Phase is the last moment to hit it for free.
+          const g = ctx.game;
+          const committing =
+            ctx.monsters('me').some((m) => g.canAttack(m)) || g.players[ctx.player].hand.some((h) => h.isMonster && !g.tributesNeeded(h));
+          if (ctx.isMyTurn && ctx.phase === 'main1' && good.some((c) => !c.faceUp) && committing) return 40;
+          if (!ctx.isMyTurn && ctx.phase === 'end' && good.some((c) => !c.faceUp && c.setTurn === ctx.game.turn)) return 45;
           if (!ctx.isMyTurn && ctx.phase === 'end' && good.some((c) => !c.faceUp)) return 35;
           if (ctx.isMyTurn && (ctx.phase === 'main1' || ctx.phase === 'main2') && good.some((c) => c.faceUp)) return 30;
           return 0;

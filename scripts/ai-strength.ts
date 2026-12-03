@@ -15,7 +15,7 @@ const diff = arg('diff', 'hard') as Difficulty;
 const width = Number(arg('width', diff === 'hard' ? '6' : '4'));
 const min = Number(arg('min', '0.55'));
 const horizon = Number(arg('horizon', '2'));
-const fromDeck = arg('guess', 'deck') === 'deck';
+const guess = arg('guess', 'read') as 'read' | 'deck' | 'generic';
 const mirror = !args.includes('--mixed');
 planDebug.noResponses = args.includes('--no-resp');
 planDebug.battle = args.includes('--battle');
@@ -39,7 +39,7 @@ console.error = () => {};
     const seed = 1000 + Math.floor(i / 2);
     // game i and i+1 play the same decks and seed with the seats swapped
     const planSeat = (i % 2) as 0 | 1;
-    const planner = new PlannerAI(diff, seed * 3 + 1, width, undefined, horizon, fromDeck);
+    const planner = new PlannerAI(diff, seed * 3 + 1, { width, horizon, guess });
     const base = new AIController(diff, seed * 3 + 2);
     const ctl: [any, any] = planSeat === 0 ? [planner, base] : [base, planner];
     const g = planGame([buildDeckList(a), buildDeckList(b)], ctl, { seed, maxTurns: 60 });
@@ -57,7 +57,7 @@ console.error = () => {};
   }
   const ms = Date.now() - t0;
   const rate = planWins / Math.max(1, planWins + baseWins);
-  console.log(`look-ahead (${diff}, width ${width}, horizon ${horizon}, guess ${fromDeck ? 'deck' : 'generic'}) vs heuristic: ${planWins}-${baseWins}-${draws} (${(rate * 100).toFixed(0)}% of decided games), ${sims} copies (${fails} failed), ${(ms / Math.max(1, sims)).toFixed(1)} ms/copy, ${(ms / games / 1000).toFixed(1)} s/game${planDebug.noResponses ? ' [no responses]' : ''}${planDebug.battle ? ' [battle]' : ''}`);
+  console.log(`look-ahead (${diff}, width ${width}, horizon ${horizon}, guess ${guess}) vs heuristic: ${planWins}-${baseWins}-${draws} (${(rate * 100).toFixed(0)}% of decided games), ${sims} copies (${fails} failed), ${(ms / Math.max(1, sims)).toFixed(1)} ms/copy, ${(ms / games / 1000).toFixed(1)} s/game${planDebug.noResponses ? ' [no responses]' : ''}${planDebug.battle ? ' [battle]' : ''}`);
   if (crashes) {
     console.log(`FAIL: ${crashes} crash(es)`);
     process.exit(1);

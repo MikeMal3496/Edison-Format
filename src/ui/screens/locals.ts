@@ -50,6 +50,7 @@ import {
   type LocalsNight,
   type LocalsStanding,
 } from '../../locals';
+import { STYLE_HINT, styleOf } from '../../locals';
 import { metaLabel } from '../../locals/meta';
 import { swissRoundsFor, topCutFor } from '../../locals/shops';
 import type { DuelSide } from '../duel/api';
@@ -510,6 +511,7 @@ function hubScreen(n: LocalsNight, autoResume = false): Screen {
           h('b', { class: 'lx-deckinfo-name' }, deckLabel(opp)),
           h('span', { class: 'lx-deckinfo-list' }, listLine(opp.deck, deckLabel(opp))),
           opp.blurb ? h('p', { class: 'lx-deckinfo-blurb' }, opp.blurb) : null,
+          styleLine(opp),
           rivalLine(opp),
         )
       : h(
@@ -519,6 +521,7 @@ function hubScreen(n: LocalsNight, autoResume = false): Screen {
           h('b', { class: 'lx-deckinfo-name is-hidden' }, 'Face down'),
           h('span', { class: 'lx-deckinfo-list' }, opp.regular ? `${opp.title} · a regular` : opp.title),
           opp.blurb ? h('p', { class: 'lx-deckinfo-blurb' }, opp.blurb) : null,
+          styleLine(opp),
           rivalLine(opp),
         );
     const offer = revealed && m.result == null ? humanIdOffer(n) : null;
@@ -702,7 +705,7 @@ function hubScreen(n: LocalsNight, autoResume = false): Screen {
     const meA = m.a === n.humanId;
     const sides: [DuelSide, DuelSide] = [
       { name: me.name, deck: toDeckList(me.deck), avatar: s.avatar, sleeve: s.sleeve, control: 'human', title: me.deck.name },
-      { name: opp.name, deck: toDeckList(opp.deck), avatar: opp.avatar, sleeve: opp.sleeve, control: opp.difficulty, title: deckLabel(opp) },
+      { name: opp.name, deck: toDeckList(opp.deck), avatar: opp.avatar, sleeve: opp.sleeve, control: opp.difficulty, style: styleOf(opp), title: deckLabel(opp) },
     ];
     const where = m.stage === 'top' ? m.label : `Round ${m.round} · Table ${m.table}`;
     const setup: MatchSetup = {
@@ -1078,3 +1081,9 @@ function historyScreen(): Screen {
   return { el };
 }
 
+
+/** How a regular plays (aggressive, control, bluffer), shown before the match; nothing for a balanced player. */
+export function styleLine(e: { regular?: string }) {
+  const t = STYLE_HINT[styleOf(e)];
+  return t ? h('p', { class: 'lx-deckinfo-blurb lx-deckinfo-style' }, t) : null;
+}

@@ -171,7 +171,7 @@ class DuelScreen implements HumanUI {
         this.recorder ??= rec;
         return rec;
       }
-      const ai = createPlayerAI(side.control, seed + i * 7919);
+      const ai = createPlayerAI(side.control, seed + i * 7919, side.style);
       const paced = new PacedController(ai, { pace: (ms) => this.aiPace(ms) });
       return this.undo ? this.undo.watchOpponent(paced) : paced;
     }) as [any, any];

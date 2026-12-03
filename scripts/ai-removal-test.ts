@@ -79,7 +79,10 @@ console.log('AI Spell/Trap removal (MST, Dust Tornado, Breaker)');
   const { g, place } = setup(0, 'main1');
   const mst = place(0, 'Mystical Space Typhoon', 'hand');
   const set = place(1, 'Mirror Force', 'szone', false);
-  check(aiScoreOf(g, mst) > 0, 'MST clears a Set card in your own Main Phase 1');
+  // nothing to follow up with (no monster to attack or summon): wait for their End Phase or a chain instead
+  check(aiScoreOf(g, mst) <= 0, 'MST waits in your own Main Phase 1 with nothing to follow up');
+  place(0, 'Sangan', 'hand');
+  check(aiScoreOf(g, mst) > 0, 'MST clears a Set card in your own Main Phase 1 before you summon');
   const ef = (mst.data.effects as any)[0];
   const picks: any[] = [];
   const ctx = new Ctx(g, mst, ef, 0);

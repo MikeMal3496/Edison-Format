@@ -113,7 +113,8 @@ export function stRemovalScore(ctx: Ctx, c: CardInstance): number {
   if (c.controller === ctx.player) return -2000;
   const activating = ctx.game.chain.some((l) => l.card === c && l.isCardActivation && !l.negated);
   if (activating && !stLingers(c)) return -1000; // it resolves anyway
-  if (!c.faceUp) return 100; // a Set card: most likely a live Trap
+  // a Set card: most likely a live Trap; one Set this turn first (in their End Phase it is about to become live)
+  if (!c.faceUp) return 100 + (c.setTurn === ctx.game.turn ? 10 : 0);
   // face-up and not being activated: it is staying on the field (Continuous, Equip, Field, Swords of Revealing Light...)
   return 80 + (c.data.aiValue ?? 0) / 100;
 }

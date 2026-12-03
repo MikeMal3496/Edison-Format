@@ -1,5 +1,5 @@
 // Contract between the app shell (menus/tournament) and the duel screen.
-import type { Difficulty } from '../../ai/ai';
+import type { Difficulty, PlayStyle } from '../../ai/ai';
 import type { PlayerController } from '../../engine/controller';
 import type { DeckList, Game } from '../../engine/game';
 import type { Decision } from '../../engine/replay';
@@ -14,6 +14,8 @@ export interface DuelSide {
   sleeve: string;
   /** 'human' or an AI difficulty. */
   control: 'human' | Difficulty;
+  /** The AI's play style (Locals regulars); balanced when unset. */
+  style?: PlayStyle;
   /** Optional title shown under the name (e.g. "Tournament – Round 2"). */
   title?: string;
 }

@@ -1,5 +1,5 @@
 // Recurring characters of the local scene: same names, same decks, every Friday.
-import type { Difficulty } from '../ai/ai';
+import type { Difficulty, PlayStyle } from '../ai/ai';
 import type { MetaKey } from './types';
 
 export interface Regular {
@@ -9,6 +9,8 @@ export interface Regular {
   meta: MetaKey;
   skill: number;
   difficulty: Difficulty;
+  /** How they like to play (src/ai/ai.ts STYLES): what they do at the table, on top of how well they play. */
+  style: PlayStyle;
   avatar: string;
   /** How often they show up (0..1). */
   attendance: number;
@@ -23,6 +25,7 @@ export const REGULARS: Regular[] = [
     meta: 'blackwings',
     skill: 60,
     difficulty: 'hard',
+    style: 'aggressive',
     avatar: 'avatar-3',
     attendance: 0.9,
     blurb: 'Plays Blackwings every week and knows every Icarus Attack line.',
@@ -34,6 +37,7 @@ export const REGULARS: Regular[] = [
     meta: 'plants',
     skill: 55,
     difficulty: 'hard',
+    style: 'control',
     avatar: 'avatar-7',
     attendance: 0.85,
     blurb: 'Matte black sleeves. Has never missed a Dandylion trigger.',
@@ -45,6 +49,7 @@ export const REGULARS: Regular[] = [
     meta: 'monarchs',
     skill: 20,
     difficulty: 'normal',
+    style: 'control',
     avatar: 'avatar-2',
     attendance: 0.8,
     blurb: 'Frog Monarchs and a trade binder the size of a phone book.',
@@ -56,6 +61,7 @@ export const REGULARS: Regular[] = [
     meta: 'lightsworn',
     skill: 30,
     difficulty: 'normal',
+    style: 'balanced',
     avatar: 'avatar-5',
     attendance: 0.75,
     blurb: 'Mills three, hopes for Judgment Dragon, smiles either way.',
@@ -67,6 +73,7 @@ export const REGULARS: Regular[] = [
     meta: 'gladiators',
     skill: 45,
     difficulty: 'hard',
+    style: 'aggressive',
     avatar: 'avatar-9',
     attendance: 0.7,
     blurb: 'Tags out at the end of every Battle Phase. Every single one.',
@@ -78,6 +85,7 @@ export const REGULARS: Regular[] = [
     meta: 'zombies',
     skill: 15,
     difficulty: 'normal',
+    style: 'balanced',
     avatar: 'avatar-4',
     attendance: 0.7,
     blurb: 'Has played Zombies since Goblin Zombie was at three.',
@@ -89,6 +97,7 @@ export const REGULARS: Regular[] = [
     meta: 'xsabers',
     skill: 25,
     difficulty: 'normal',
+    style: 'balanced',
     avatar: 'avatar-11',
     attendance: 0.6,
     blurb: 'Swears X-Sabers are tier one. Some weeks he is right.',
@@ -100,6 +109,7 @@ export const REGULARS: Regular[] = [
     meta: 'herobeat',
     skill: -5,
     difficulty: 'easy',
+    style: 'aggressive',
     avatar: 'avatar-6',
     attendance: 0.65,
     blurb: 'Hero Beat, a fresh box of sleeves, and he never scoops.',
@@ -111,10 +121,22 @@ export const REGULARS: Regular[] = [
     meta: 'rogue',
     skill: 10,
     difficulty: 'normal',
+    style: 'bluffer',
     avatar: 'avatar-12',
     attendance: 0.6,
     blurb: 'Brings a different rogue deck every Friday. Usually goes 2-2.',
   },
 ];
 
+/** One line on how a regular plays, shown before you sit down with them (none for a balanced player). */
+export const STYLE_HINT: Record<PlayStyle, string | null> = {
+  balanced: null,
+  aggressive: 'Plays aggressive: summons and swings every turn, straight into your backrow.',
+  control: 'Plays control: Sets, waits behind Traps and never overextends.',
+  bluffer: 'Bluffs: some of those Set cards are nothing at all.',
+};
+
 export const regularById = (id: string | undefined) => (id ? REGULARS.find((r) => r.id === id) : undefined);
+
+/** The play style of a Locals regular (balanced for everyone else). */
+export const styleOf = (e: { regular?: string }): PlayStyle => regularById(e.regular)?.style ?? 'balanced';
