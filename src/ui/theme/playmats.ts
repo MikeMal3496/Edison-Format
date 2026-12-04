@@ -76,6 +76,8 @@ interface Def {
   texture?: string;
   art?: string;
   print?: string;
+  /** Printed decoration over the surface (borders, crest), as CSS background layers. */
+  ornament?: string;
   edge?: string;
   opponentSkips?: boolean;
 }
@@ -289,6 +291,138 @@ const PRESTIGE: Def[] = [
   }),
 ];
 
+// ---------------------------------------------------------------- the Edison Invitational round mats
+// One mat per round of the Invitational (src/ui/screens/invitational.ts), each grander than the last: black
+// neoprene with a gold hairline in the Round of 32, up to gold leaf and a laurel crest for the Final. Only that
+// mode puts them on the table; they are not offered in Customize.
+
+/** A thin gold frame: `n` nested rules (stretched to the mat, strokes stay crisp). */
+const goldFrame = (color: string, n: 1 | 2 | 3) =>
+  `${svgUri(
+    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 500" preserveAspectRatio="none">${[
+      [18, 1.6],
+      [26, 0.8],
+      [33, 0.6],
+    ]
+      .slice(0, n)
+      .map(([i, w]) => `<rect x="${i}" y="${i}" width="${1000 - 2 * i}" height="${500 - 2 * i}" fill="none" stroke="${color}" stroke-opacity=".8" stroke-width="${w}" vector-effect="non-scaling-stroke"/>`)
+      .join('')}</svg>`,
+  )} center / 100% 100% no-repeat`;
+
+/** A corner flourish, mirrored into all four corners. */
+const goldCorners = (color: string) => {
+  const c = (t: string) =>
+    svgUri(
+      `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><g transform="${t}" fill="none" stroke="${color}" stroke-opacity=".85" stroke-width="1.6"><path d="M8 60V8h52"/><path d="M16 40c0-14 10-24 24-24"/><path d="M8 8l18 18"/><circle cx="30" cy="30" r="3" fill="${color}"/></g></svg>`,
+    );
+  return [
+    `${c('')} left 1.2% top 2.4% / auto 16% no-repeat`,
+    `${c('translate(100 0) scale(-1 1)')} right 1.2% top 2.4% / auto 16% no-repeat`,
+    `${c('translate(0 100) scale(1 -1)')} left 1.2% bottom 2.4% / auto 16% no-repeat`,
+    `${c('translate(100 100) scale(-1 -1)')} right 1.2% bottom 2.4% / auto 16% no-repeat`,
+  ].join(', ');
+};
+
+/** The centre crest: a monogram, with a laurel wreath from the semifinals on. */
+const goldCrest = (color: string, laurel: boolean, opacity: number) => {
+  const leaves = (side: 1 | -1) =>
+    Array.from({ length: 7 }, (_, i) => {
+      const a = (200 - i * 22) * (Math.PI / 180);
+      const x = 100 + side * Math.cos(a) * 70;
+      const y = 100 - Math.sin(a) * 70;
+      return `<ellipse cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" rx="9" ry="4" transform="rotate(${(side * (110 - i * 22)).toFixed(0)} ${x.toFixed(1)} ${y.toFixed(1)})" fill="${color}"/>`;
+    }).join('');
+  return `${svgUri(
+    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200" opacity="${opacity}"><circle cx="100" cy="100" r="48" fill="none" stroke="${color}" stroke-width="1.5"/><circle cx="100" cy="100" r="42" fill="none" stroke="${color}" stroke-width=".7"/><text x="100" y="118" text-anchor="middle" font-family="Didot, 'Bodoni 72', 'Times New Roman', serif" font-size="52" fill="${color}">E</text>${laurel ? leaves(1) + leaves(-1) : ''}</svg>`,
+  )} center / auto ${laurel ? 62 : 46}% no-repeat`;
+};
+
+const INV_GOLD = '#d9b45a';
+const INV_GOLD_HI = '#f3d98b';
+
+// Real stone, photographed (Wikimedia Commons): Emperador dark marble (www.xingwangmarble.com, CC BY-SA 3.0),
+// Carrara marble (Solarence, CC BY-SA 4.0), "Imperial Porphyry" (James St. John, CC BY 2.0), and the Colosseum at
+// night (Ben Skála / Benfoto, CC BY-SA 3.0). Darkened under a scrim so the cards stay readable.
+const stone = (file: string, scrim: string) => `${scrim}, url(${new URL(`../art/${file}`, import.meta.url).href}) center / cover no-repeat`;
+const SCRIM = (a: number, b: number) => `radial-gradient(ellipse at 50% 45%, rgba(10,8,5,${a}) 0%, rgba(5,4,2,${b}) 100%)`;
+
+const INVITATIONAL: Def[] = [
+  {
+    id: 'inv-r32',
+    name: 'Invitational · Round of 32',
+    description: 'Black Emperador marble with a single gold rule.',
+    base: '#0e0b09',
+    accent: INV_GOLD,
+    zoneLine: 'rgba(217,180,90,.55)',
+    zoneFill: 'rgba(0,0,0,.18)',
+    surface: stone('mat-marble-nero.webp', SCRIM(0.55, 0.85)),
+    print: 'EDISON INVITATIONAL · ROUND XXXII',
+    ornament: [goldFrame(INV_GOLD, 1), goldCrest(INV_GOLD, false, 0.16)].join(', '),
+    edge: INV_GOLD,
+    printedZones: true,
+  },
+  {
+    id: 'inv-r16',
+    name: 'Invitational · Round of 16',
+    description: 'Carrara marble under low light, double gold rule.',
+    base: '#2a2826',
+    accent: INV_GOLD,
+    zoneLine: 'rgba(230,196,110,.62)',
+    zoneFill: 'rgba(0,0,0,.22)',
+    surface: stone('mat-marble-carrara.webp', SCRIM(0.62, 0.9)),
+    print: 'EDISON INVITATIONAL · ROUND XVI',
+    ornament: [goldFrame(INV_GOLD, 2), goldCrest(INV_GOLD, false, 0.2)].join(', '),
+    edge: INV_GOLD,
+    printedZones: true,
+  },
+  {
+    id: 'inv-qf',
+    name: 'Invitational · Quarterfinals',
+    description: 'Imperial porphyry, the emperors’ stone, with gilded corners.',
+    base: '#2a0d10',
+    accent: INV_GOLD_HI,
+    zoneLine: 'rgba(238,204,120,.65)',
+    zoneFill: 'rgba(0,0,0,.2)',
+    surface: stone('mat-porphyry.webp', SCRIM(0.45, 0.82)),
+    print: 'EDISON INVITATIONAL · QUARTERFINALS',
+    ornament: [goldFrame(INV_GOLD_HI, 2), goldCorners(INV_GOLD_HI), goldCrest(INV_GOLD_HI, false, 0.24)].join(', '),
+    edge: INV_GOLD_HI,
+    printedZones: true,
+  },
+  {
+    id: 'inv-sf',
+    name: 'Invitational · Semifinals',
+    description: 'Black marble, triple gold rule, gilded corners and the laurel.',
+    base: '#0b0906',
+    accent: INV_GOLD_HI,
+    zoneLine: 'rgba(243,217,139,.7)',
+    zoneFill: 'rgba(0,0,0,.2)',
+    surface: stone('mat-marble-nero.webp', `${SCRIM(0.4, 0.8)}, radial-gradient(ellipse at 50% 45%, rgba(217,180,90,.22), transparent 65%)`),
+    print: 'EDISON INVITATIONAL · SEMIFINALS',
+    ornament: [goldFrame(INV_GOLD_HI, 3), goldCorners(INV_GOLD_HI), goldCrest(INV_GOLD_HI, true, 0.3)].join(', '),
+    edge: INV_GOLD_HI,
+    printedZones: true,
+  },
+  {
+    id: 'inv-final',
+    name: 'Invitational · The Final',
+    description: 'The Colosseum at night: the championship table.',
+    base: '#120d04',
+    accent: '#fff0c2',
+    zoneLine: 'rgba(255,236,180,.8)',
+    zoneFill: 'rgba(0,0,0,.28)',
+    surface: stone('venue-colosseum.webp', SCRIM(0.5, 0.88)),
+    print: 'EDISON INVITATIONAL · THE FINAL · MMX',
+    ornament: [goldFrame('#ffe7a6', 3), goldCorners('#ffe7a6'), goldCrest('#ffe7a6', true, 0.4)].join(', '),
+    edge: '#ffe7a6',
+    printedZones: true,
+  },
+];
+
+/** The Invitational mat for a round (0 = Round of 32 ... 4 = Final). */
+export const INVITATIONAL_MAT_IDS = INVITATIONAL.map((d) => d.id);
+const INVITATIONAL_MATS = INVITATIONAL.map(build);
+
 /** Mats you earn at Regionals, the Championship Series and Nationals; locked until then. */
 export const PRESTIGE_MAT_IDS = ['regional-silver', 'regional-top16', 'championship-edison', 'feature-table', 'nationals-indy', 'national-champion'] as const;
 export type PrestigeMatId = (typeof PRESTIGE_MAT_IDS)[number];
@@ -364,6 +498,7 @@ function cssOf(d: Def): string {
   if (d.texture) layers.push(d.texture);
   layers.push(LIGHT);
   if (d.print) layers.push(printLayer(d.print, d.edge ?? d.accent));
+  if (d.ornament) layers.push(d.ornament);
   const url = artUrl(d.art);
   // A mat half is about twice as wide as the (square) artwork, so cover crops its top and bottom. Anchor near the
   // top, where card art keeps the head and face, instead of the middle (which cut Judgment Dragon's head off).
@@ -405,7 +540,7 @@ export function playmatById(id: string): Playmat {
       return { id, name: 'Your mat', description: 'Your own playmat photo.', base: '#111', accent: '#e8e8e8', zoneLine: 'rgba(255,255,255,.55)', zoneFill: 'rgba(0,0,0,.16)', edge: 'rgba(0,0,0,.5)', css: `url("${src}") center / cover no-repeat, #111` };
   }
   const real = LEGACY[id] ?? id;
-  const found = PLAYMATS.find((p) => p.id === real);
+  const found = PLAYMATS.find((p) => p.id === real) ?? INVITATIONAL_MATS.find((p) => p.id === real);
   if (found) return found;
   if (isArtMatId(real) && real.length > ART_MAT_PREFIX.length) {
     let m = artCache.get(real);
