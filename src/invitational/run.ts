@@ -4,10 +4,8 @@
 // so you always open against one of the 2010 Top 16. Only your matches are played; every other table is resolved
 // by the Locals rating model (locals/sim.ts). Headless and deterministic from the run seed.
 //
-// Progression (saved across runs):
-//   Heat       winning the title unlocks the next Heat (0-5): harder AI, stronger simulated field, bigger rewards.
-//   Legends    beating a real duelist in a match collects their Legend Card (31 to collect).
-//   Records    titles, best finish per Heat, best win streak, giant kills (seeds 1-4 knocked out).
+// Records (saved across runs): titles, best finish, match record and win streak, and who has knocked you out.
+// No unlocks: every run is the full-strength event, with the real duelists on the hard AI.
 import { simMatch } from '../locals/sim';
 import { hash, shuffleIn, type RngState } from '../locals/rng';
 import { classifyDeck } from '../locals/meta';
@@ -15,7 +13,6 @@ import type { DeckSnapshot, GameResult, LocalsEntrant, LocalsMatch } from '../lo
 import { load, remove, save } from '../events/storage';
 import { FIELD_SIZE, invitationalField, type Pilot } from './field';
 
-export const MAX_HEAT = 5;
 export const ROUND_LABELS = ['Round of 32', 'Round of 16', 'Quarterfinals', 'Semifinals', 'Final'] as const;
 export const ROUND_COUNT = ROUND_LABELS.length;
 
@@ -43,7 +40,6 @@ export interface InvRun {
   id: string;
   seed: number;
   rng: number;
-  heat: number;
   createdAt: number;
   entrants: InvEntrant[];
   /** rounds[i] = the matches of round i, in bracket order. */
@@ -53,8 +49,6 @@ export interface InvRun {
   outIn?: number;
   /** Rewards earned so far this run (match wins); the finish payout is added at the end. */
   earned: { coins: number; packs: number };
-  /** Legend Cards collected in this run (first time ever). */
-  newLegends: string[];
   /** Coverage headlines per finished round. */
   coverage: CoverageLine[][];
   finish?: Finish;
@@ -74,41 +68,19 @@ export interface InvProgress {
   version: 1;
   runs: number;
   titles: number;
-  /** Highest Heat unlocked (start at 0; a title at the highest unlocked Heat unlocks the next). */
-  heatUnlocked: number;
-  /** Best place per Heat (index = heat). */
-  best: (number | null)[];
-  /** Titles per Heat. */
-  titlesAt: number[];
-  /** Legend Cards: pilot id -> first time collected. */
-  legends: Record<string, number>;
-  /** Times each pilot beat you. */
+  /** Best place ever (1 = champion). */
+  best: number | null;
+  /** Times each pilot knocked you out. */
   nemesis: Record<string, number>;
   matchesWon: number;
   matchesLost: number;
   /** Matches won in a row across runs, and the best ever. */
   streak: number;
   bestStreak: number;
-  /** Seeds 1-4 you knocked out. */
-  giantKills: number;
   lastPlayedAt?: number;
 }
 
-export const freshProgress = (): InvProgress => ({
-  version: 1,
-  runs: 0,
-  titles: 0,
-  heatUnlocked: 0,
-  best: Array(MAX_HEAT + 1).fill(null),
-  titlesAt: Array(MAX_HEAT + 1).fill(0),
-  legends: {},
-  nemesis: {},
-  matchesWon: 0,
-  matchesLost: 0,
-  streak: 0,
-  bestStreak: 0,
-  giantKills: 0,
-});
+export const freshProgress = (): InvProgress => ({ version: 1, runs: 0, titles: 0, best: null, nemesis: {}, matchesWon: 0, matchesLost: 0, streak: 0, bestStreak: 0 });
 
 // ------------------------------------------------------------------ storage
 
@@ -116,7 +88,9 @@ export function loadProgress(): InvProgress {
   const p = load<InvProgress | null>(INV_KEYS.progress, null);
   if (!p || p.version !== 1) return freshProgress();
   const f = freshProgress();
-  return { ...f, ...p, best: f.best.map((x, i) => p.best?.[i] ?? x), titlesAt: f.titlesAt.map((x, i) => p.titlesAt?.[i] ?? x), legends: p.legends ?? {}, nemesis: p.nemesis ?? {} };
+  // saves from the first version kept a best finish per Heat (an array)
+  const best = Array.isArray(p.best) ? (p.best as (number | null)[]).reduce<number | null>((a, b) => (b != null && (a == null || b < a) ? b : a), null) : (p.best ?? null);
+  return { ...f, ...p, best, nemesis: p.nemesis ?? {} };
 }
 export const saveProgress = (p: InvProgress) => save(INV_KEYS.progress, p);
 
@@ -127,33 +101,12 @@ export function loadActiveRun(): InvRun | null {
 export const saveRun = (r: InvRun) => save(INV_KEYS.active, r);
 export const clearActiveRun = () => remove(INV_KEYS.active);
 
-// ------------------------------------------------------------------ heat
+// ------------------------------------------------------------------ prizes
 
-export interface HeatSpec {
-  level: number;
-  name: string;
-  blurb: string;
-  /** AI the real duelists play your matches with. */
-  difficulty: 'normal' | 'hard';
-  /** Extra Elo for every real duelist in simulated matches. */
-  fieldBoost: number;
-  /** Reward multiplier. */
-  mult: number;
-}
-
-export const HEAT: HeatSpec[] = [
-  { level: 0, name: 'Open', blurb: 'Your first trip to the convention center.', difficulty: 'normal', fieldBoost: 0, mult: 1 },
-  { level: 1, name: 'Feature Table', blurb: 'The legends play their best AI against you.', difficulty: 'hard', fieldBoost: 20, mult: 1.25 },
-  { level: 2, name: 'Spotlight', blurb: 'The favourites stop stumbling on the other tables.', difficulty: 'hard', fieldBoost: 40, mult: 1.5 },
-  { level: 3, name: 'Main Stage', blurb: 'Every seat plays like a former champion.', difficulty: 'hard', fieldBoost: 60, mult: 1.75 },
-  { level: 4, name: 'Hall of Fame', blurb: 'The top seeds almost never lose before you meet them.', difficulty: 'hard', fieldBoost: 80, mult: 2 },
-  { level: 5, name: 'Legend', blurb: 'The 2010 field at its very best. One title to rule the format.', difficulty: 'hard', fieldBoost: 100, mult: 2.5 },
-];
-
-/** DP for each match you win, before the Heat multiplier. */
+/** DP for each match you win, times the round number. */
 export const WIN_COINS = 40;
 
-/** Finish payout before the Heat multiplier. */
+/** Finish payout. */
 export const FINISH: Record<number, { label: string; packs: number; coins: number }> = {
   1: { label: 'Champion', packs: 10, coins: 600 },
   2: { label: 'Finalist', packs: 6, coins: 350 },
@@ -162,8 +115,6 @@ export const FINISH: Record<number, { label: string; packs: number; coins: numbe
   16: { label: 'Top 16', packs: 1, coins: 80 },
   32: { label: 'Round of 32', packs: 0, coins: 50 },
 };
-
-const scaled = (n: number, heat: number) => Math.round(n * HEAT[heat].mult);
 
 // ------------------------------------------------------------------ the bracket
 
@@ -186,13 +137,12 @@ export interface HumanSide {
 
 export interface CreateOptions {
   human: HumanSide;
-  heat?: number;
   seed?: number;
   sleeves?: string[];
   now?: number;
 }
 
-function pilotEntrant(p: Pilot, seed: number, heat: number, sleeves: string[]): InvEntrant {
+function pilotEntrant(p: Pilot, seed: number, sleeves: string[]): InvEntrant {
   return {
     id: `s${seed}`,
     pilotId: p.id,
@@ -202,8 +152,8 @@ function pilotEntrant(p: Pilot, seed: number, heat: number, sleeves: string[]): 
     title: p.pedigree,
     deck: p.deck,
     meta: p.meta,
-    difficulty: HEAT[heat].difficulty,
-    skill: p.skill + HEAT[heat].fieldBoost,
+    difficulty: 'hard',
+    skill: p.skill,
     human: false,
     seed,
     pedigree: p.pedigree,
@@ -213,7 +163,6 @@ function pilotEntrant(p: Pilot, seed: number, heat: number, sleeves: string[]): 
 }
 
 export function createRun(o: CreateOptions): InvRun {
-  const heat = Math.max(0, Math.min(MAX_HEAT, o.heat ?? 0));
   const seed = (o.seed ?? Math.floor(Math.random() * 2 ** 31)) >>> 0;
   const s: RngState = { rng: seed };
   const field = invitationalField();
@@ -222,10 +171,10 @@ export function createRun(o: CreateOptions): InvRun {
   const top = field.slice(0, 16);
   const rest: (Pilot | null)[] = shuffleIn(s, [...field.slice(16), null]);
   const entrants: InvEntrant[] = [];
-  top.forEach((p, i) => entrants.push(pilotEntrant(p, i + 1, heat, sleeves)));
+  top.forEach((p, i) => entrants.push(pilotEntrant(p, i + 1, sleeves)));
   rest.forEach((p, i) => {
     const sd = 17 + i;
-    if (p) entrants.push(pilotEntrant(p, sd, heat, sleeves));
+    if (p) entrants.push(pilotEntrant(p, sd, sleeves));
     else
       entrants.push({
         id: 'you',
@@ -258,13 +207,11 @@ export function createRun(o: CreateOptions): InvRun {
     id: `inv-${(o.now ?? Date.now()).toString(36)}-${(seed % 46656).toString(36)}`,
     seed,
     rng: s.rng,
-    heat,
     createdAt: o.now ?? Date.now(),
     entrants,
     rounds: [first],
     phase: 'live',
     earned: { coins: 0, packs: 0 },
-    newLegends: [],
     coverage: [],
   };
 }
@@ -301,7 +248,7 @@ export function reportYours(r: InvRun, games: GameResult[], youWon: boolean, pro
   return closeRound(r, progress);
 }
 
-/** Let the rating model play your match (no Legend Card for an auto-played win). */
+/** Let the rating model play your match. */
 export function autoPlayYours(r: InvRun, progress?: InvProgress): RoundReport {
   const m = pendingMatch(r);
   if (!m) throw new Error('No match to auto-play');
@@ -316,13 +263,12 @@ export interface RoundReport {
   round: number;
   youWon: boolean | null;
   opponent: InvEntrant | null;
-  newLegend: Pilot | InvEntrant | null;
   coins: number;
   coverage: CoverageLine[];
 }
 
 /**
- * Finish the current round: record your result (rewards, legends, streaks), simulate every other table,
+ * Finish the current round: record your result (rewards, streaks), simulate every other table,
  * write the coverage and pair the next round (or close the event).
  */
 function closeRound(r: InvRun, progress?: InvProgress): RoundReport {
@@ -332,7 +278,7 @@ function closeRound(r: InvRun, progress?: InvProgress): RoundReport {
   const s: RngState = { rng: r.rng };
   for (const m of ms) if (!m.result) simMatch(s, m, entrantOf(r, m.a)!, entrantOf(r, m.b)!);
   r.rng = s.rng;
-  const report: RoundReport = { round: ri, youWon: null, opponent: null, newLegend: null, coins: 0, coverage: [] };
+  const report: RoundReport = { round: ri, youWon: null, opponent: null, coins: 0, coverage: [] };
   const p = progress;
   if (mine && alive(r)) {
     const opp = opponentIn(r, mine);
@@ -340,19 +286,12 @@ function closeRound(r: InvRun, progress?: InvProgress): RoundReport {
     report.youWon = won;
     report.opponent = opp;
     if (won) {
-      report.coins = scaled(WIN_COINS * (ri + 1), r.heat);
+      report.coins = WIN_COINS * (ri + 1);
       r.earned.coins += report.coins;
-      const auto = (mine as LocalsMatch & { auto?: boolean }).auto;
       if (p) {
         p.matchesWon++;
         p.streak++;
         p.bestStreak = Math.max(p.bestStreak, p.streak);
-        if (opp.seed <= 4) p.giantKills++;
-        if (!auto && !p.legends[opp.pilotId]) {
-          p.legends[opp.pilotId] = Date.now();
-          r.newLegends.push(opp.pilotId);
-          report.newLegend = opp;
-        }
       }
     } else {
       r.outIn = ri;
@@ -387,7 +326,7 @@ function settle(r: InvRun) {
   const place = r.outIn == null ? (r.phase === 'done' ? 1 : 0) : FIELD_SIZE >> r.outIn;
   if (!place) return;
   const f = FINISH[place];
-  r.finish = { place, label: f.label, packs: scaled(f.packs, r.heat), coins: scaled(f.coins, r.heat) };
+  r.finish = { place, label: f.label, packs: f.packs, coins: f.coins };
 }
 
 /** Headlines for a finished round: your result, giant kills and the biggest upsets. */
@@ -402,7 +341,7 @@ export function coverageFor(r: InvRun, ri: number): CoverageLine[] {
     const score = `${m.games.filter((g) => g.winner === (m.result === 'a' ? 0 : 1)).length}-${m.games.filter((g) => g.winner === (m.result === 'a' ? 1 : 0)).length}`;
     if (w.human) out.push({ kind: 'you', text: `You knock out #${l.seed} ${l.name} ${score}.` });
     else if (l.human) out.push({ kind: 'out', text: `#${w.seed} ${w.name} ends your run ${score} with ${w.deck.archetype}.` });
-    else if (l.seed <= 4 && w.seed > l.seed) out.push({ kind: 'giant', text: `Giant down! ${tag(w)} eliminates top seed #${l.seed} ${l.name} ${score}.` });
+    else if (l.seed <= 4 && w.seed > l.seed) out.push({ kind: 'giant', text: `Top seed falls: ${tag(w)} eliminates #${l.seed} ${l.name} ${score}.` });
     else if (w.seed - l.seed >= 8) out.push({ kind: 'upset', text: `Upset: ${tag(w)} (${w.deck.archetype}) beats #${l.seed} ${l.name} ${score}.` });
   }
   if (ri === ROUND_COUNT - 1 && ms[0]?.result) {
@@ -427,55 +366,27 @@ export function reached(r: InvRun, id: string): number {
 }
 export const reachedLabel = (n: number) => (n >= ROUND_COUNT ? 'Champion' : ['Round of 32', 'Top 16', 'Top 8', 'Top 4', 'Finalist'][Math.max(0, n)]);
 
-/**
- * Close out a finished run once: grant the rewards and update the records. Safe to call again.
- * Returns whether this call unlocked a new Heat.
- */
-export function finalizeRun(r: InvRun, p: InvProgress, grant: (g: { packs?: number; coins?: number; reason: string }) => void): { heatUnlocked: boolean } {
-  let heatUnlocked = false;
+/** Close out a finished run once: grant the rewards and update the records. Safe to call again. */
+export function finalizeRun(r: InvRun, p: InvProgress, grant: (g: { packs?: number; coins?: number; reason: string }) => void) {
   if (!r.finish) settle(r);
-  if (!r.finish) return { heatUnlocked };
+  if (!r.finish) return;
   if (!r.recorded) {
     r.recorded = true;
     p.runs++;
     p.lastPlayedAt = Date.now();
-    const b = p.best[r.heat];
-    if (b == null || r.finish.place < b) p.best[r.heat] = r.finish.place;
-    if (r.finish.place === 1) {
-      p.titles++;
-      p.titlesAt[r.heat]++;
-      if (r.heat === p.heatUnlocked && p.heatUnlocked < MAX_HEAT) {
-        p.heatUnlocked++;
-        heatUnlocked = true;
-      }
-    }
+    if (p.best == null || r.finish.place < p.best) p.best = r.finish.place;
+    if (r.finish.place === 1) p.titles++;
   }
   if (!r.rewardsGranted) {
     r.rewardsGranted = true;
     const coins = r.earned.coins + r.finish.coins;
-    const reason = `Edison Invitational · ${r.finish.label} · Heat ${r.heat}`;
+    const reason = `Edison Invitational · ${r.finish.label}`;
     if (coins || r.finish.packs) grant({ coins: coins || undefined, packs: r.finish.packs || undefined, reason });
   }
-  return { heatUnlocked };
 }
 
 /** Totals paid for this run (match wins + finish). */
 export const runTotals = (r: InvRun) => ({ coins: r.earned.coins + (r.finish?.coins ?? 0), packs: r.finish?.packs ?? 0 });
-
-/** Rewards a finish would pay at a Heat (for the lobby's prize table). */
-export const finishAt = (place: number, heat: number) => ({ ...FINISH[place], packs: scaled(FINISH[place].packs, heat), coins: scaled(FINISH[place].coins, heat) });
-
-/** Legend Cards collected / total, and whether the SJC Class of 2010 (seeds 1-16) is complete. */
-export function legendProgress(p: InvProgress) {
-  const field = invitationalField();
-  const got = field.filter((x) => p.legends[x.id]).length;
-  const sjc = field.filter((x) => x.era === 1);
-  const sjcGot = sjc.filter((x) => p.legends[x.id]).length;
-  return { got, total: field.length, sjcGot, sjcTotal: sjc.length, classOf2010: sjcGot === sjc.length };
-}
-
-/** A per-day seed: the same "Daily Draw" bracket for everyone on a date. */
-export const dailySeed = (isoDate: string) => hash(`edison-invitational-${isoDate}`);
 
 /** Simulate a whole run for tests (you are auto-played every round). */
 export function simulateRun(o: CreateOptions, p: InvProgress = freshProgress()): InvRun {

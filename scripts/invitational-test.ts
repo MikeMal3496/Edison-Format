@@ -1,5 +1,5 @@
-// The Edison Invitational (src/invitational): the field of real decklists, the bracket, rewards, Heat and Legend
-// Cards, and the real SJC Edison 2010 Top 16 data. Run: tsx scripts/invitational-test.ts
+// The Edison Invitational (src/invitational): the field of real decklists, the bracket, rewards, the per-round
+// Invitational playmats, and the real SJC Edison 2010 Top 16 data. Run: tsx scripts/invitational-test.ts
 const store = new Map<string, string>();
 (globalThis as unknown as { localStorage: unknown }).localStorage = {
   getItem: (k: string) => store.get(k) ?? null,
@@ -18,7 +18,7 @@ async function main() {
       console.log(`  FAIL ${msg}`);
     }
   };
-  console.log('Edison Invitational (field, bracket, rewards, Heat, Legends)');
+  console.log('Edison Invitational (field, bracket, rewards, round mats)');
 
   // ---- the field: 31 real, legal, distinct decklists; seeds 1-16 are the SJC Edison 2010 Top 16
   const field = invitationalField();
@@ -63,30 +63,28 @@ async function main() {
   check(you.seed >= 17, `you are drawn into seeds 17-32 (got ${you.seed})`);
   const first = inv.pendingMatch(r)!;
   check(inv.opponentIn(r, first).era === 1, 'you always open against a SJC Edison Top 16 duelist');
-  check(JSON.stringify(inv.createRun({ human, seed: 7, now: 1 }).entrants.map((e) => e.id)) === JSON.stringify(r.entrants.map((e) => e.id)), 'same seed, same draw (daily draw)');
+  check(JSON.stringify(inv.createRun({ human, seed: 7, now: 1 }).entrants.map((e) => e.id)) === JSON.stringify(r.entrants.map((e) => e.id)), 'same seed, same draw');
 
-  // play: win the first match for real -> DP, a Legend Card, next round paired
+  // play: win the first match for real -> DP, next round paired
   const p = inv.freshProgress();
   const opp1 = inv.opponentIn(r, first);
   const rep = inv.reportYours(r, [{ winner: 0, turns: 5, reason: 'LP', how: 'human' }, { winner: 0, turns: 6, reason: 'LP', how: 'human' }], true, p);
   check(rep.youWon === true && rep.coins === inv.WIN_COINS, `round 1 win pays ${inv.WIN_COINS} DP (got ${rep.coins})`);
-  check(!!p.legends[opp1.pilotId] && r.newLegends.includes(opp1.pilotId), 'beating a duelist collects their Legend Card');
+  check(opp1.difficulty === 'hard', 'real duelists play at hard');
   check(r.rounds.length === 2 && r.rounds[0].every((m) => m.result), 'round 1 complete, round 2 paired');
   check(r.rounds[1].length === 8 && r.rounds[1].some((m) => m.a === 'you' || m.b === 'you'), 'you advance');
   const m1 = r.rounds[0].find((m) => m.a === 'you' || m.b === 'you')!;
   check(inv.winnerId(m1) === 'you' && m1.games.every((g) => g.winner === (m1.a === 'you' ? 0 : 1)), 'games stored in match orientation');
   check(r.coverage[0][0]?.kind === 'you', 'coverage leads with your result');
 
-  // auto-play never collects a Legend Card
-  const before = Object.keys(p.legends).length;
+  // auto-play settles your match like any other table
   const r2 = inv.createRun({ human, seed: 99 });
-  inv.autoPlayYours(r2, p);
-  check(Object.keys(p.legends).length === before, 'auto-play: no Legend Card');
+  const rep2 = inv.autoPlayYours(r2, inv.freshProgress());
+  check(rep2.youWon != null && r2.rounds[0].every((m) => m.result), 'auto-play settles round 1');
 
   // lose: run ends, finish settled, rest plays out, rewards granted once
-  const r3 = inv.createRun({ human, seed: 3, heat: 2 });
+  const r3 = inv.createRun({ human, seed: 3 });
   const p3 = inv.freshProgress();
-  p3.heatUnlocked = 2;
   inv.reportYours(r3, [], false, p3);
   check(r3.outIn === 0 && r3.finish?.place === 32 && r3.phase === 'live', 'losing round 1: out in the Round of 32');
   check(p3.streak === 0 && p3.matchesLost === 1 && Object.values(p3.nemesis)[0] === 1, 'a loss resets the streak and marks a nemesis');
@@ -95,33 +93,35 @@ async function main() {
   const grants: { packs?: number; coins?: number }[] = [];
   inv.finalizeRun(r3, p3, (g) => grants.push(g));
   inv.finalizeRun(r3, p3, (g) => grants.push(g));
-  check(grants.length === 1 && grants[0].coins === Math.round(inv.FINISH[32].coins * inv.HEAT[2].mult), `rewards once, scaled by Heat (${JSON.stringify(grants)})`);
-  check(p3.runs === 1 && p3.best[2] === 32, 'records the run and the best finish');
+  check(grants.length === 1 && grants[0].coins === inv.FINISH[32].coins, `rewards once (${JSON.stringify(grants)})`);
+  check(p3.runs === 1 && p3.best === 32, 'records the run and the best finish');
 
-  // win it all: title, Heat unlocked, champion payout
+  // win it all: title and champion payout
   const r4 = inv.createRun({ human, seed: 11 });
   const p4 = inv.freshProgress();
   let guard = 0;
   while (inv.pendingMatch(r4) && guard++ < 10) inv.reportYours(r4, [{ winner: 0, turns: 4, reason: 'LP', how: 'human' }, { winner: 0, turns: 4, reason: 'LP', how: 'human' }], true, p4);
   check(r4.phase === 'done' && r4.finish?.place === 1 && inv.championOf(r4)?.human === true, 'five wins: champion');
-  check(p4.streak === 5 && p4.bestStreak === 5 && r4.newLegends.length === 5, 'streak 5 and five Legend Cards');
+  check(p4.streak === 5 && p4.bestStreak === 5, 'streak 5');
   const g4: { packs?: number; coins?: number }[] = [];
-  const res = inv.finalizeRun(r4, p4, (g) => g4.push(g));
-  check(res.heatUnlocked && p4.heatUnlocked === 1 && p4.titles === 1 && p4.titlesAt[0] === 1, 'a title unlocks Heat 1');
+  inv.finalizeRun(r4, p4, (g) => g4.push(g));
+  check(p4.titles === 1 && p4.best === 1, 'a title is recorded');
   const winDp = [1, 2, 3, 4, 5].reduce((a, k) => a + inv.WIN_COINS * k, 0);
   check(g4[0].packs === inv.FINISH[1].packs && g4[0].coins === winDp + inv.FINISH[1].coins, `champion payout (${JSON.stringify(g4)})`);
   check(inv.coverageFor(r4, 4)[0].kind === 'champion', 'final coverage crowns the champion');
 
-  // Heat makes the field stronger and the AI harder
-  const h0 = inv.createRun({ human, seed: 5, heat: 0 });
-  const h3 = inv.createRun({ human, seed: 5, heat: 3 });
-  const pick = (x: typeof h0) => x.entrants.find((e) => e.pilotId === 't-sjc-edison-1st')!;
-  check(pick(h3).skill - pick(h0).skill === inv.HEAT[3].fieldBoost && pick(h0).difficulty === 'normal' && pick(h3).difficulty === 'hard', 'Heat boosts the field');
+  // one regal mat per round, each a real playmat, kept out of the Customize menu and the opponents' pool
+  const mats = await import('../src/ui/theme/playmats');
+  check(mats.INVITATIONAL_MAT_IDS.length === inv.ROUND_COUNT, 'one Invitational mat per round');
+  for (const id of mats.INVITATIONAL_MAT_IDS) {
+    check(mats.playmatById(id)?.id === id, `${id}: resolves`);
+    check(!mats.PLAYMATS.some((m) => m.id === id), `${id}: not offered in Customize`);
+  }
 
   // many simulated runs finish cleanly, and the 2010 champion is a top contender
   const champs = new Map<string, number>();
   for (let i = 0; i < 300; i++) {
-    const x = inv.simulateRun({ human, seed: 1000 + i, heat: i % 6 });
+    const x = inv.simulateRun({ human, seed: 1000 + i });
     check(x.phase === 'done' && !!x.finish && x.rounds.length === 5, `run ${i} completes`);
     const c = inv.championOf(x)!;
     champs.set(c.name, (champs.get(c.name) ?? 0) + 1);
@@ -129,14 +129,10 @@ async function main() {
   const top = [...champs].sort((a, b) => b[1] - a[1]);
   check(top.slice(0, 3).some(([n]) => n === 'Jeff Jones'), `Jeff Jones is a top-3 favourite (${top.slice(0, 4).map((x) => x.join(':')).join(', ')})`);
 
-  // progress round-trips through storage; legend progress counts the Class of 2010
+  // progress round-trips through storage
   inv.saveProgress(p4);
   const back = inv.loadProgress();
-  check(back.titles === 1 && back.heatUnlocked === 1 && Object.keys(back.legends).length === 5, 'progress saved');
-  const full = inv.freshProgress();
-  for (const f of field.slice(0, 16)) full.legends[f.id] = 1;
-  const lp = inv.legendProgress(full);
-  check(lp.classOf2010 && lp.sjcGot === 16 && lp.got === 16 && lp.total === 31, 'Class of 2010 complete with the 16 SJC cards');
+  check(back.titles === 1 && back.best === 1 && back.bestStreak === 5, 'progress saved');
   inv.saveRun(r);
   check(inv.loadActiveRun()?.id === r.id, 'active run saved');
   inv.clearActiveRun();
