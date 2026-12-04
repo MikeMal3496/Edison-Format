@@ -782,7 +782,7 @@
 }
 .inv-trophy {
   width: 150px;
-  height: 180px;
+  height: 225px;
   filter: drop-shadow(0 14px 30px rgba(0, 0, 0, 0.7)) drop-shadow(0 0 24px rgba(243, 217, 139, 0.25));
 }
 .inv-trophy svg {
