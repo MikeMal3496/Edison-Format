@@ -23,6 +23,7 @@ import { loadActiveDuel } from '../duel/resume';
 import { resumeDuelCard } from './resumeCard';
 import { browserBanner } from './report';
 import { rulesNotesCard } from './rulesNotes';
+import { invitationalBanner } from './invitational';
 import { FORBIDDEN, LIMITED, SEMI_LIMITED } from '../../cards/banlist';
 
 export function titleScreen(): Screen {
@@ -92,6 +93,7 @@ export function titleScreen(): Screen {
       { class: 'home-body' },
       duelCard,
       resume,
+      invitationalBanner(),
       rivalsCard(),
       thisWeekCard(),
       h('h2', { class: 'home-h' }, 'With friends'),
