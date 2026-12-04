@@ -19,6 +19,9 @@ const SJC_EDISON_DATE = '2010-04-24';
 
 // Source: https://yugiohtopdecks.com/deck/2302 (Built by Jeff Jones, 2010 SJ Edison, 1st Place)
 // Side deck cross-checked against the Top 16 deck list repost at http://www.frontini.it/forum/forum_posts.asp?TID=80580
+// The Main Deck is 41 cards with 2 Bottomless Trap Hole, as published: Format Library's copy of the Konami list
+// (deck 2981, https://github.com/dwmcnelis/formatlibrary-backup, script/data/decks.json) agrees card for card. The
+// Fandom wiki's transcription (1 Bottomless Trap Hole, 40 cards) is the odd one out; do not "fix" this list to 40.
 const jeffJones: DeckDef = {
   id: 't-sjc-edison-1st',
   name: 'Quickdraw Dandywarrior (Jeff Jones)',
