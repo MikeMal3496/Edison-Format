@@ -34,7 +34,7 @@ import {
 } from '../../invitational/run';
 import { SJC_EDISON_2010, invitationalField, realFinish } from '../../invitational/field';
 import type { DeckSnapshot, LocalsMatch } from '../../locals/types';
-import { INV_LOGO, INV_TROPHY } from '../art/invitational';
+import { INV_LOGO } from '../art/invitational';
 import type { DuelSide } from '../duel/api';
 import { reconcileActiveDuel, type SavedDuel } from '../duel/resume';
 import { haptic } from '../haptics';
@@ -52,10 +52,10 @@ import { allDeckInfos, recordMatch, toDeckList, type DeckInfo } from './store';
 import './locals.css';
 import './invitational.css';
 
-// Hero photograph: the grand staircase of the Hungarian State Opera House, Budapest. "Hungary-02591 - Opera House"
-// by Dennis Jarvis (https://www.flickr.com/photos/archer10/32461392022/), CC BY-SA 2.0
-// (https://creativecommons.org/licenses/by-sa/2.0/), via Wikimedia Commons; cropped and darkened.
-const PHOTO_CREDIT = 'Photo: Dennis Jarvis, CC BY-SA 2.0';
+// Photographs (Wikimedia Commons): the Colosseum at night, "Benfoto-Roma2013-067" by Ben Skála / Benfoto,
+// CC BY-SA 3.0; the champion's crown is the Thracian gold laurel wreath from Vratsa, Institute of Balkan Studies with
+// Center for Thracology, CC BY 3.0. Darkened under gradients.
+const PHOTO_CREDIT = 'Photos: Ben Skála (CC BY-SA 3.0) · Institute of Balkan Studies (CC BY 3.0)';
 
 const DECK_KEY = 'edison.invitational.deck.v1';
 const loadDeckKey = () => {
@@ -103,10 +103,10 @@ function lobbyScreen(): Screen {
       'div',
       { class: 'inv-hero-in' },
       emblem(),
-      h('span', { class: 'inv-kicker' }, 'By invitation only'),
+      h('span', { class: 'inv-kicker' }, 'By invitation of the Format · MMX'),
       h('h1', { class: 'inv-title' }, h('span', null, 'The Edison'), h('span', null, 'Invitational')),
       rule(),
-      h('p', { class: 'inv-lede' }, 'Thirty-one of the format’s finest, each with the list they really played. The SJC Edison 2010 Top 16 hold the top seeds. One seat is yours.'),
+      h('p', { class: 'inv-lede' }, 'Thirty-one champions of the format enter the arena, each with the list they really played. The SJC Edison 2010 Top 16 hold the top seeds. Five victories earn the laurel.'),
       h('div', { class: 'inv-facts' }, h('span', null, 'Top 32'), h('i'), h('span', null, 'Single elimination'), h('i'), h('span', null, 'Best of three')),
     ),
     h('span', { class: 'inv-credit' }, PHOTO_CREDIT),
@@ -237,7 +237,7 @@ function runScreen(r: InvRun, autoResume: boolean): Screen {
           const lost = r.outIn === i;
           const won = !lost && (i < ri || (r.phase === 'done' && r.outIn == null)) && (r.outIn == null || i < r.outIn);
           const now = i === ri && r.phase === 'live' && !out;
-          return h('li', { class: ['inv-step', won && 'is-won', lost && 'is-lost', now && 'is-now'], title: lbl }, ['R32', 'R16', 'QF', 'SF', 'Final'][i]);
+          return h('li', { class: ['inv-step', won && 'is-won', lost && 'is-lost', now && 'is-now'], title: lbl }, ['XXXII', 'XVI', 'VIII', 'IV', 'Final'][i]);
         }),
       ),
     );
@@ -345,8 +345,8 @@ function runScreen(r: InvRun, autoResume: boolean): Screen {
     return h(
       'section',
       { class: ['inv-cer', won && 'is-champ'] },
-      won ? h('div', { class: 'inv-trophy', html: INV_TROPHY }) : emblem('inv-emblem inv-emblem--md'),
-      h('span', { class: 'inv-kicker' }, won ? 'Champion of the Edison Invitational' : 'Your finish'),
+      won ? h('div', { class: 'inv-trophy', role: 'img', 'aria-label': 'The gold laurel crown' }) : emblem('inv-emblem inv-emblem--md'),
+      h('span', { class: 'inv-kicker' }, won ? 'Crowned champion of the Edison Invitational' : 'Your finish'),
       h('b', { class: 'inv-cer-place' }, won ? you(r).name : f.label),
       rule(),
       h('div', { class: 'inv-cer-line' }, won ? `Five straight match wins with ${you(r).deck.name}.` : `${champ.name} lifted the trophy with ${champ.deck.archetype}.`),
