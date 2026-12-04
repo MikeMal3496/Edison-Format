@@ -24,7 +24,7 @@ export const ACTIVE_DUEL_KEY = 'edison.duel.active.v1';
 /** Set while a saved game is being replayed; still set on the next launch = that restore killed the app. */
 export const RESTORING_KEY = 'edison.duel.restoring.v1';
 
-export type ResumeKind = 'vsai' | 'locals' | 'events' | 'draft' | 'tournament' | 'friend' | 'friend-locals';
+export type ResumeKind = 'vsai' | 'locals' | 'events' | 'draft' | 'tournament' | 'friend' | 'friend-locals' | 'invitational';
 
 /** Where a duel belongs: which mode, which match in it, and how to get back there. */
 export interface ResumeTag {
@@ -275,4 +275,5 @@ export const MODE_LABEL: Record<ResumeKind, string> = {
   tournament: 'Tournament',
   friend: 'Play a friend',
   'friend-locals': 'Friends Locals',
+  invitational: 'Edison Invitational',
 };

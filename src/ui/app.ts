@@ -15,6 +15,7 @@ import { guideScreen } from './screens/guide';
 import { settingsScreen } from './screens/settingsScreen';
 import { collectionScreen, titleScreen } from './screens/title';
 import { tournamentScreen } from './screens/tournament';
+import { invitationalScreen } from './screens/invitational';
 import { mountTabBar } from './screens/tabbar';
 import { loadActiveDuel } from './duel/resume';
 import { bootGuard } from './crashGuard';
@@ -40,6 +41,7 @@ export function startApp(root: HTMLElement) {
   registerRoute('rules', rulesScreen);
   registerRoute('guide', guideScreen);
   registerRoute('tournament', tournamentScreen);
+  registerRoute('invitational', invitationalScreen);
   registerRoute('draft', draftScreen);
   registerRoute('packs', packsScreen);
   registerRoute('binder', binderScreen);
