@@ -3111,6 +3111,17 @@
   .duel-root.hud .dlg-layer--docked.dlg--response { left: 50%; right: auto; transform: translateX(-50%); }
 }
 
+/* ---- arena backdrop: a painted-real summer mountain valley (art/arena/build_mountains_real.py), dimmed so the
+   board and HUD panels stay the focus. Beats the base .duel-root background, which is !important. */
+@media (min-width: 861px) and (min-height: 501px) {
+  .duel-root.hud {
+    background:
+      linear-gradient(180deg, rgba(6, 8, 12, 0.12) 0%, rgba(6, 8, 12, 0.38) 45%, rgba(6, 8, 12, 0.78) 100%),
+      url('./arena/mountains.webp') center 35% / cover no-repeat,
+      #0b0c11 !important;
+  }
+}
+
 /* ---- turn badge: a round medallion on the phase panel, coloured for whose turn it is */
 .duel-root.hud .phasebar-turn { font-size: 12px; font-weight: 800; letter-spacing: 0.04em; }
 
