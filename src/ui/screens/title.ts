@@ -56,22 +56,31 @@ export function titleScreen(): Screen {
     h('button', { type: 'button', class: 'hm-icon-btn', 'aria-label': 'Settings', 'data-test': 'home-settings', onclick: () => go('settings') }, icon('gear')),
   );
 
-  // ---- the next duel: your deck against a random meta deck
+  // ---- the next duel: your deck against a random meta deck. A tournament list's name carries its pilot
+  // ("Lightsworn Chaos (conor zhou)"): the headline is the deck, the pilot and placing go on the line under it.
+  const ev = deck ? deckEvent(deck) : undefined;
+  const title = deck ? (ev ? deck.archetype : deck.name) : 'Jump in';
+  const byline = ev ? `Tournament list · ${ev.place} at ${ev.name}` : null;
   const art = h('div', { class: 'hm-next-art', 'aria-hidden': 'true' });
   const bg = cardArtBackground(aceName);
   if (bg) art.style.backgroundImage = bg;
-  const chips = [deck ? 'vs a random meta deck' : 'Random deck vs random deck', `${cap(difficulty)} AI`, saved.bestOf === 3 ? 'Best of 3' : 'Single game'];
+  const chips: [IconName, string][] = [
+    ['dice', deck ? 'vs a random meta deck' : 'Random deck vs random deck'],
+    ['robot', `${cap(difficulty)} AI`],
+    ['cards', saved.bestOf === 3 ? 'Best of 3' : 'Single game'],
+  ];
   const next = h(
     'section',
-    { class: 'hm-next', 'aria-label': 'Next duel' },
+    { class: 'hm-next', 'aria-label': 'Next duel', style: { '--deck': deck?.color ?? '#e2553a' } },
     art,
     h('div', { class: 'hm-next-shade', 'aria-hidden': 'true' }),
     h(
       'div',
       { class: 'hm-next-body' },
       h('span', { class: 'hm-eyebrow' }, 'Next duel'),
-      h('h1', { class: 'hm-deck' }, deck ? deck.name : 'Jump in'),
-      h('div', { class: 'hm-chips' }, ...chips.map((c) => h('span', { class: 'hm-chip' }, c))),
+      h('h1', { class: ['hm-deck', title.length > 16 && 'hm-deck--long'] }, title),
+      byline ? h('p', { class: 'hm-byline' }, byline) : null,
+      h('div', { class: 'hm-chips' }, ...chips.map(([ic, c]) => h('span', { class: 'hm-chip' }, icon(ic), c))),
       h(
         'div',
         { class: 'hm-actions' },
@@ -89,7 +98,7 @@ export function titleScreen(): Screen {
       ? h(
           'div',
           { class: 'hm-vs', 'aria-hidden': 'true' },
-          h('div', { class: 'hm-vs-me' }, renderCard(ace, { size: 'lg' })),
+          h('div', { class: 'hm-vs-me' }, renderCard(ace, { size: 'lg' }), h('span', { class: 'hm-foil' })),
           h('span', { class: 'hm-vs-badge' }, 'VS'),
           h('div', { class: 'hm-vs-them' }, h('span', null, '?')),
         )
@@ -186,14 +195,30 @@ export function titleScreen(): Screen {
 function deckButton(d: DeckInfo, onclick: () => void) {
   const art = h('span', { class: 'hm-deck-art', 'aria-hidden': 'true' });
   artInto(art, signatureCard(d));
-  return h(
+  const btn = h(
     'button',
     { type: 'button', class: 'hm-deck-btn', style: { '--deck': d.color }, 'aria-label': `Duel as ${d.name}`, onclick },
     art,
     h('span', { class: 'hm-deck-tier' }, `Tier ${d.tier}`),
     h('span', { class: 'hm-deck-play', 'aria-hidden': 'true' }, icon('play')),
     h('span', { class: 'hm-deck-text' }, h('b', null, d.name), h('small', null, d.archetype)),
+    h('span', { class: 'hm-glare', 'aria-hidden': 'true' }),
   );
+  // tilt toward the cursor (a mouse only; touch screens just tap)
+  btn.addEventListener('pointermove', (e) => {
+    if (e.pointerType !== 'mouse') return;
+    const r = btn.getBoundingClientRect();
+    const x = (e.clientX - r.left) / r.width;
+    const y = (e.clientY - r.top) / r.height;
+    btn.style.setProperty('--rx', `${((0.5 - y) * 10).toFixed(2)}deg`);
+    btn.style.setProperty('--ry', `${((x - 0.5) * 12).toFixed(2)}deg`);
+    btn.style.setProperty('--gx', `${(x * 100).toFixed(1)}%`);
+    btn.style.setProperty('--gy', `${(y * 100).toFixed(1)}%`);
+  });
+  btn.addEventListener('pointerleave', () => {
+    for (const k of ['--rx', '--ry', '--gx', '--gy']) btn.style.removeProperty(k);
+  });
+  return btn;
 }
 
 /** Home row under the banlist (same style): the in-app Guide. Also shown on How to Play. */
