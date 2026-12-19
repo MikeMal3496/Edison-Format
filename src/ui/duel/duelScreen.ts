@@ -264,7 +264,7 @@ class DuelScreen implements HumanUI {
       },
       gfx: null,
     });
-    this.setBoard3d(s.board3d);
+    this.setBoard3d(s.board3dBeta);
 
     this.fidget = new HandFidget({
       board: this.board,
@@ -336,7 +336,7 @@ class DuelScreen implements HumanUI {
       this.sfx.volume = st.volume;
       this.updateSoundBtn();
       this.applySpeedVar();
-      this.setBoard3d(st.board3d);
+      this.setBoard3d(st.board3dBeta);
     });
     this.applySpeedVar();
     // Play a friend: hand the caller a way to end the game and decorate the board.
@@ -779,7 +779,7 @@ class DuelScreen implements HumanUI {
     void import('./gfx3d')
       .then((m) => {
         this.gfxLoading = false;
-        if (this.gfx || !getSettings().board3d || !this.root.isConnected || !m.webglAvailable()) return;
+        if (this.gfx || !getSettings().board3dBeta || !this.root.isConnected || !m.webglAvailable()) return;
         this.gfx = m.createGfx3D({ backdropHost: this.center, mat: this.center.querySelector<HTMLElement>('.duel-mat')!, fxHost: this.root, reduced: reducedMotion() });
         fxHost.gfx = this.gfx;
         (window as unknown as { __gfx3d?: Gfx3D }).__gfx3d = this.gfx; // for the e2e screenshots

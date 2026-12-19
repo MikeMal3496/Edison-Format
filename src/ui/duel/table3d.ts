@@ -16,7 +16,7 @@ import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
 
 /** CSS perspective distance (px) and the resting tilt of the table. */
 const PERSP = 1500;
-const TILT = 16;
+const TILT = 8;
 const ME = new THREE.Color('#4f8dff');
 const OPP = new THREE.Color('#ff5a4a');
 
@@ -65,7 +65,7 @@ const ease = (k: number) => 1 - Math.pow(1 - k, 3);
 
 export function createTable(host: HTMLElement, mat: HTMLElement, opts: { reduced: boolean; dpr: number }): Table3D {
   const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false, powerPreference: 'high-performance' });
-  renderer.setPixelRatio(Math.min(opts.dpr, 1.5));
+  renderer.setPixelRatio(1);
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.toneMappingExposure = 1.05;
   renderer.domElement.className = 'gfx3d-back';
@@ -120,6 +120,7 @@ export function createTable(host: HTMLElement, mat: HTMLElement, opts: { reduced
   const composer = new EffectComposer(renderer);
   composer.addPass(new RenderPass(scene, camera));
   const bloom = new UnrealBloomPass(new THREE.Vector2(256, 256), 0.55, 0.4, 0.8);
+  bloom.enabled = false; // glow off: it cost the most on laptops
   composer.addPass(bloom);
   composer.addPass(new OutputPass());
 
@@ -235,7 +236,7 @@ export function createTable(host: HTMLElement, mat: HTMLElement, opts: { reduced
   let frameNo = 0;
   // auto quality: if frames run slow for a couple of seconds, drop bloom, then resolution
   let slowFor = 0;
-  let quality = 2;
+  let quality = 1;
   function adapt(dt: number) {
     if (quality === 0) return;
     slowFor = dt > 0.034 ? slowFor + dt : Math.max(0, slowFor - dt * 0.5);

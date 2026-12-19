@@ -3013,7 +3013,7 @@
 }
 /* the WebGL table shows through: the mat element is only the cards' and mats' layer now (table3d.ts tilts it) */
 .board-3d .duel-mat,
-.board-3d .duel-mat.mats-split { inset: 30px 46px 6px; z-index: 1; background: transparent; box-shadow: none; will-change: transform; }
+.board-3d .duel-mat.mats-split { inset: 30px 46px 6px; z-index: 1; background: transparent; box-shadow: none; }
 .board-3d .duel-mat::after { display: none; }
 .board-3d .mats-split .side::before { box-shadow: 0 1px 0 rgba(255, 255, 255, 0.06) inset, 0 18px 40px rgba(0, 0, 0, 0.75), 0 2px 0 rgba(0, 0, 0, 0.6); }
 /* card stock has thickness: stacked edges under each card on the table, and a deeper shadow */
