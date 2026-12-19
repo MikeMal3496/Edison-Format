@@ -12,7 +12,7 @@ and works offline.
 <p align="center">
   <img src="docs/screenshots/home-laptop.png" width="420" alt="Home on a laptop">
   <img src="docs/screenshots/duel-your-turn.png" width="200" alt="A duel on your turn">
-  <img src="docs/screenshots/duel-chain.png" width="200" alt="A chain in an AI vs AI duel">
+  <img src="docs/screenshots/duel-chain.png" width="200" alt="A chain in a duel">
 </p>
 <p align="center">
   <img src="docs/screenshots/duel-landscape.png" width="808" alt="The duel board in landscape, with card preview, chain and duel log">
@@ -42,15 +42,17 @@ and works offline.
   of the time and Normal 59% (`npm run test:ai`).
 - **Duel screen**: portrait and landscape layouts, card previews, chain display, duel log,
   graveyard viewer that says when a card's effect can be used, a target picker that shows whose
-  card and which zone, and an explanation when a card can't be used right now. "Smart" response
+  card and which zone, and an explanation when a card can't be used right now. Response
   prompts (Fewer / Auto / Always) stop only when you want them to. The AI's own turn plays faster than yours; tap to
   hurry it further.
 - **Resume duels**: leave a duel and pick it up later, even after closing the app.
 
 ### Play modes
 
-- **Duel**: one tap on Home: your last deck against a random meta deck, at your last difficulty and match
-  length. The first time, you get a random meta deck too.
+- **Home**: built around your next duel. Your deck's art fills the panel, with your ace against a face-down
+  mystery deck. **Duel** (or Enter on a keyboard) starts it at once: your last deck against a random meta deck,
+  at your last difficulty and match length. The first time, you get a random meta deck too.
+- **Play as**: a row of the tier 1 and 2 meta decks on Home; one click starts a duel with that deck.
 - **Choose decks**: pick your deck and the AI's, Easy / Normal / Hard, single game or best of three, with side
   decking between games.
 - **Play a friend**: online duels on two devices, peer to peer, with a room code.
