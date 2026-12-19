@@ -1,0 +1,249 @@
+/* ==========================================================================
+   Duel vs AI setup (duelSetup.ts), in Home's style: your deck against the opponent's as two big cards, the deck
+   grid below choosing for whichever is active, and a bar with difficulty, format and Duel.
+   ========================================================================== */
+.ds-screen .frame-body { max-width: 1180px !important; }
+.ds {
+  --hm-r: 22px;
+  --hm-glass: rgba(255, 255, 255, 0.035);
+  --hm-stroke: rgba(255, 255, 255, 0.075);
+  display: grid;
+  gap: 26px;
+  padding-bottom: calc(110px + var(--tabbar-h, 0px) + env(safe-area-inset-bottom, 0px));
+}
+
+/* ---- matchup */
+.ds-match {
+  position: relative;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+  align-items: stretch;
+}
+.ds-slot {
+  position: relative;
+  min-height: 150px;
+  display: flex;
+  align-items: flex-end;
+  padding: 16px;
+  border-radius: calc(var(--hm-r) + 2px);
+  border: 1px solid var(--hm-stroke);
+  background: #131418;
+  color: #fff;
+  text-align: left;
+  overflow: hidden;
+  cursor: pointer;
+  isolation: isolate;
+  transition: border-color var(--dur-fast) var(--ease-out), box-shadow var(--dur-base) var(--ease-out);
+}
+.ds-slot--opp { justify-content: flex-end; text-align: right; }
+.ds-slot-art {
+  position: absolute;
+  inset: 0;
+  z-index: -2;
+  background-size: cover;
+  background-position: center 28%;
+  transition: transform 700ms var(--ease-out);
+}
+.ds-slot::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: linear-gradient(0deg, rgba(9, 10, 12, 0.95) 8%, rgba(9, 10, 12, 0.45) 60%, rgba(9, 10, 12, 0.2));
+}
+.ds-slot--mine::after { background: linear-gradient(90deg, rgba(9, 10, 12, 0.9), rgba(9, 10, 12, 0.25) 75%), linear-gradient(0deg, rgba(9, 10, 12, 0.7), transparent 60%); }
+.ds-slot--opp::after { background: linear-gradient(270deg, rgba(9, 10, 12, 0.9), rgba(9, 10, 12, 0.25) 75%), linear-gradient(0deg, rgba(9, 10, 12, 0.7), transparent 60%); }
+.ds-slot:hover .ds-slot-art { transform: scale(1.04); }
+.ds-slot.is-active {
+  border-color: color-mix(in srgb, var(--deck, #ffb36b) 70%, #fff);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--deck, #ffb36b) 30%, transparent), 0 20px 50px -20px color-mix(in srgb, var(--deck, #ffb36b) 60%, transparent);
+}
+.ds-slot.is-empty {
+  background:
+    repeating-linear-gradient(45deg, rgba(255, 255, 255, 0.03) 0 8px, transparent 8px 16px),
+    linear-gradient(160deg, #23252d, #131418);
+}
+.ds-slot-mystery {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  z-index: 0;
+  width: 56px;
+  height: 56px;
+  margin: -44px 0 0 -28px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  background: rgba(255, 255, 255, 0.05);
+  font: 800 26px var(--font-display);
+  color: rgba(255, 255, 255, 0.7);
+}
+.ds-slot-mystery .icon { width: 24px; height: 24px; }
+.ds-slot-text { position: relative; z-index: 1; display: grid; gap: 3px; min-width: 0; }
+.ds-slot-text small { font: 700 11px var(--font); letter-spacing: 0.12em; text-transform: uppercase; color: color-mix(in srgb, var(--deck, #ffb36b) 45%, #ffcf9e); }
+.ds-slot-text b { font: 850 clamp(20px, 3.4vw, 34px) / 1.02 var(--font-display); letter-spacing: -0.03em; }
+.ds-slot-text span { font: 500 13px var(--font); color: rgba(236, 235, 231, 0.62); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ds-slot-edit {
+  position: absolute;
+  top: 12px;
+  height: 26px;
+  padding: 0 10px;
+  display: inline-flex;
+  align-items: center;
+  border-radius: 999px;
+  background: rgba(10, 11, 13, 0.55);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  backdrop-filter: blur(10px);
+  font: 600 11.5px var(--font);
+  color: rgba(255, 255, 255, 0.8);
+}
+.ds-slot--mine .ds-slot-edit { right: 12px; }
+.ds-slot--opp .ds-slot-edit { left: 12px; }
+.ds-slot.is-active .ds-slot-edit { background: #fff; color: #0e0f11; border-color: transparent; }
+.ds-vs {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  margin: -26px 0 0 -26px;
+}
+
+/* ---- picker */
+.ds-picker { display: grid; gap: 14px; }
+.ds-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; }
+.ds-head h2 { margin: 0; font: 750 20px var(--font-display); letter-spacing: -0.02em; color: #fff; }
+.ds-tabs {
+  display: inline-flex;
+  gap: 2px;
+  padding: 3px;
+  border-radius: 12px;
+  border: 1px solid var(--hm-stroke);
+  background: var(--hm-glass);
+}
+.ds-tab {
+  height: 32px;
+  padding: 0 12px;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  border: 0;
+  border-radius: 9px;
+  background: none;
+  color: var(--muted);
+  font: 600 13px var(--font);
+  cursor: pointer;
+  transition: background var(--dur-fast) var(--ease-out), color var(--dur-fast) var(--ease-out);
+}
+.ds-tab span { font-weight: 500; font-variant-numeric: tabular-nums; color: rgba(255, 255, 255, 0.35); }
+.ds-tab:hover { color: #fff; }
+.ds-tab.on { background: rgba(255, 255, 255, 0.1); color: #fff; }
+.ds-tab.on span { color: rgba(255, 255, 255, 0.6); }
+.ds-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 12px;
+}
+.ds-grid .hm-deck-btn { height: 200px; }
+.hm-deck-btn.is-selected {
+  border-color: color-mix(in srgb, var(--deck, #fff) 70%, #fff);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--deck, #fff) 35%, transparent);
+}
+.hm-deck-check {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  width: 26px;
+  height: 26px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: #fff;
+  color: #0e0f11;
+}
+.hm-deck-check .icon { width: 15px; height: 15px; }
+.hm-deck-info {
+  position: absolute;
+  right: 10px;
+  bottom: 52px;
+  width: 30px;
+  height: 30px;
+  display: grid;
+  place-items: center;
+  border-radius: 10px;
+  background: rgba(10, 11, 13, 0.6);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  backdrop-filter: blur(8px);
+  color: #fff;
+  opacity: 0;
+  transition: opacity var(--dur-fast) var(--ease-out);
+}
+.hm-deck-info .icon { width: 15px; height: 15px; }
+.hm-deck-btn:hover .hm-deck-info,
+.hm-deck-info:focus-visible { opacity: 1; }
+@media (hover: none) { .hm-deck-info { opacity: 1; } }
+.ds-random {
+  display: grid;
+  place-items: center;
+  background:
+    repeating-linear-gradient(45deg, rgba(255, 255, 255, 0.03) 0 8px, transparent 8px 16px),
+    linear-gradient(160deg, #23252d, #131418);
+}
+.ds-random::after { display: none; }
+.ds-random-icon {
+  width: 56px;
+  height: 56px;
+  margin-top: -36px;
+  display: grid;
+  place-items: center;
+  border-radius: 16px;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  background: rgba(255, 255, 255, 0.05);
+  color: #fff;
+}
+.ds-random-icon .icon { width: 26px; height: 26px; }
+
+/* ---- bar */
+.ds-bar {
+  position: fixed;
+  z-index: 20;
+  left: 50%;
+  bottom: calc(var(--tabbar-h, 0px) + 14px + env(safe-area-inset-bottom, 0px));
+  width: min(1100px, calc(100% - 24px));
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 10px 10px 14px;
+  border-radius: 22px;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  background: rgba(18, 19, 23, 0.78);
+  backdrop-filter: blur(20px) saturate(1.4);
+  -webkit-backdrop-filter: blur(20px) saturate(1.4);
+  box-shadow: 0 20px 50px -10px rgba(0, 0, 0, 0.7), inset 0 1px 0 rgba(255, 255, 255, 0.05);
+}
+.ds-opts { flex: 1; display: flex; flex-wrap: wrap; gap: 8px; min-width: 0; }
+.ds-cta { flex: 0 0 auto; min-width: 180px; height: 52px; }
+.ds-cta:disabled { opacity: 0.5; cursor: default; transform: none; }
+
+@media (max-width: 640px) {
+  .ds-match { grid-template-columns: 1fr; }
+  .ds-slot { min-height: 112px; }
+  .ds-slot--opp { justify-content: flex-start; text-align: left; }
+  .ds-slot--opp::after { background: linear-gradient(90deg, rgba(9, 10, 12, 0.9), rgba(9, 10, 12, 0.25) 75%); }
+  .ds-slot--opp .ds-slot-edit { left: auto; right: 12px; }
+  .ds-vs { width: 40px; height: 40px; margin: -20px 0 0 -20px; font-size: 12px; }
+  .ds-slot-mystery { left: auto; right: 16px; top: auto; bottom: 16px; margin: 0; width: 44px; height: 44px; font-size: 20px; }
+  .ds-slot-text { padding-right: 56px; }
+  .ds-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .ds-grid .hm-deck-btn { height: 176px; }
+  .ds-bar { flex-wrap: wrap; }
+  .ds-cta { flex: 1 1 100%; }
+  .ds { padding-bottom: calc(170px + var(--tabbar-h, 0px) + env(safe-area-inset-bottom, 0px)); }
+}
+@media (min-width: 900px) {
+  .ds-match { gap: 14px; }
+  .ds-slot { min-height: 210px; padding: 22px 24px; }
+  /* the rail is on the left on a laptop: centre the bar on the content */
+  body.has-tabbar:not(.in-duel) .ds-bar { left: calc(50% + var(--rail-w, 0px) / 2); width: min(1100px, calc(100% - var(--rail-w, 0px) - 48px)); }
+}

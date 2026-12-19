@@ -54,7 +54,7 @@ function targets(page) {
       document.querySelector('.duel-host:not(.closing)') ??
       document.body;
     const skip = '[data-test=create-room], [data-test=fl-create], .fr-join-btn, a[href^="http"], input[type=file], .tab-bar-hidden';
-    const sel = 'button:not([disabled]), a[href], [role=button], .dc[data-uid], .tile, .seg-btn, summary, .cb-cell, .cb-row, .dkc-box, .home-tile, .ios-row--nav, input[type=checkbox], select, .pile';
+    const sel = 'button:not([disabled]), a[href], [role=button], .dc[data-uid], .tile, .seg-btn, summary, .cb-cell, .cb-row, .hm-deck-btn, .home-tile, .ios-row--nav, input[type=checkbox], select, .pile';
     const out = [];
     for (const e of layer.querySelectorAll(sel)) {
       if (e.closest(skip) || e.matches(skip)) continue;
@@ -155,8 +155,8 @@ async function run(browser, seed, landscape) {
         // into a duel vs the AI (the monkey then plays it, badly)
         act = 'start a duel';
         await page.evaluate(() => (location.hash = '#/duel'));
-        await page.locator('.screen:not(.screen-leave) .dkc-box').nth(Math.floor(r() * 6)).click({ timeout: 3000 });
-        await page.locator('.screen:not(.screen-leave) button.cta', { hasText: 'Duel' }).last().click({ timeout: 3000 });
+        await page.locator('.screen:not(.screen-leave) .hm-deck-btn').nth(Math.floor(r() * 6)).click({ timeout: 3000 });
+        await page.locator('.screen:not(.screen-leave) [data-test=setup-duel]').last().click({ timeout: 3000 });
         await page.waitForSelector('.duel-root', { timeout: 10000 });
       } else if (roll < 0.06) {
         const route = pick(ROUTES);

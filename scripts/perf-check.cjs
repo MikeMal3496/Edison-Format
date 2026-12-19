@@ -262,8 +262,7 @@ function analyseTrace(trace, me) {
 async function measureDuel(browser, res) {
   const { ctx, page } = await newPage(browser);
   await page.evaluate(() => (location.hash = '#/duel'));
-  await page.locator('.flow-step-btn').nth(1).click();
-  await page.locator('button.cta', { hasText: 'Duel' }).last().click();
+  await page.locator('[data-test=setup-duel]').last().click();
   await page.waitForSelector('.duel-root');
   await startSampling(page);
   const st = { played: false };

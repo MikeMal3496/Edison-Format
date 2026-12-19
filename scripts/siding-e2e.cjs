@@ -61,8 +61,7 @@ async function newPage(browser, { landscape = false, settings = {} } = {}) {
 
 async function startVsAI(page) {
   await page.goto(BASE + '#/duel');
-  await page.locator('.flow-step-btn').nth(1).click();
-  await page.locator('button.cta', { hasText: 'Duel' }).last().click();
+  await page.locator('[data-test=setup-duel]').last().click();
   await page.waitForSelector('.duel-root');
 }
 

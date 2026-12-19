@@ -57,8 +57,7 @@ async function newPage(browser, extraSettings = {}, bestOf = 1) {
 
 async function startVsAI(page) {
   await page.goto(BASE + '#/duel');
-  await page.locator('.flow-step-btn').nth(1).click();
-  await page.locator('button.cta', { hasText: 'Duel' }).last().click();
+  await page.locator('[data-test=setup-duel]').last().click();
   await page.waitForSelector('.duel-root');
 }
 
@@ -185,7 +184,7 @@ async function waitRestored(page) {
     await page.reload();
     await page.waitForSelector('.home-resume--duel', { timeout: 10000 });
     const cardText = await page.locator('.home-resume--duel').innerText();
-    ok(/Duel in progress/.test(cardText) && /vs Rei Mori/.test(cardText) && /Turn \d+/.test(cardText) && /Resume/.test(cardText), `A: Home resume card: ${cardText.replace(/\s+/g, ' ')}`);
+    ok(/Duel in progress/.test(cardText) && /vs Easy AI/.test(cardText) && /Turn \d+/.test(cardText) && /Resume/.test(cardText), `A: Home resume card: ${cardText.replace(/\s+/g, ' ')}`);
     ok((await page.evaluate(() => location.hash)) === '#/title', 'A: reopened on Home');
     await page.screenshot({ path: `${OUT}/a2-home-card.png` });
     await page.locator('.home-resume--duel').click();

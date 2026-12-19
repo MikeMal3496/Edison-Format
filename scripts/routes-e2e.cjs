@@ -184,8 +184,8 @@ async function sweepRoute(page, r, label, bag, full) {
 
 /** Duel vs AI setup: tap your deck (the first one), then Duel. */
 async function pickDecks(page) {
-  await page.locator('.screen:not(.screen-leave) .dkc-box').first().click();
-  const duel = page.locator('.screen:not(.screen-leave) button.cta', { hasText: 'Duel' }).last();
+  await page.locator('.screen:not(.screen-leave) .hm-deck-btn').first().click();
+  const duel = page.locator('.screen:not(.screen-leave) [data-test=setup-duel]').last();
   await duel.waitFor({ timeout: 10000 });
   await duel.click();
 }

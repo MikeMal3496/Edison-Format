@@ -4,12 +4,14 @@ import type { Difficulty } from '../../ai/ai';
 import { PREMADE_DECKS } from '../../decks';
 import type { DuelSide } from '../duel/api';
 import { getSettings, loadJSON, saveJSON } from '../settings';
-import { ctaButton, deckArt, deckCarousel, deckGroups, deckShelf, linkButton, lobbySection, newPersona, opponentEditor, stickyBar, type PersonaState } from './components';
+import { artInto, deckGroups, newPersona, signatureCard, type DeckGroup, type PersonaState } from './components';
+import { aiName, deckCard, deckLabel } from './deckCard';
+import './duelSetup.css';
 import { confirmDialog, h, icon, segmented, toast } from './dom';
 import { SLEEVES } from './ext';
 import { runMatch, setupFromSaved, type MatchSetup } from './match';
 import { clearActiveDuel, loadActiveDuel } from '../duel/resume';
-import { frame, go, scrollToTop, type Screen } from './nav';
+import { frame, go, type Screen } from './nav';
 import { showResults } from './results';
 import { allDeckInfos, premadeInfo, recordMatch, resolveDeck, toDeckList, type DeckInfo } from './store';
 
@@ -72,154 +74,162 @@ export function duelSetupScreen(params: Record<string, string> = {}): Screen {
     bestOf: saved.bestOf === 3 ? 3 : 1,
   };
   const persist = () => saveJSON(SETUP_KEY, st);
-  let step: 1 | 2 = 1;
+  // which side the deck grid is choosing for, and which group of decks it shows
+  let target: 'mine' | 'opp' = st.myDeck ? 'opp' : 'mine';
+  const groups = deckGroups(decks).filter((g) => g.decks.length);
+  let tab: DeckGroup['key'] = groups.some((g) => g.key === 'archetypes') ? 'archetypes' : groups[0]?.key ?? 'archetypes';
 
-  // ---- step indicator
-  const stepBtn = (n: 1 | 2, label: string) =>
-    h(
+  // ---- the matchup: your deck against the opponent's, each a big card that picks what the grid chooses for
+  const match = h('section', { class: 'ds-match', 'aria-label': 'Matchup' });
+  const slot = (side: 'mine' | 'opp') => {
+    const d = deckFromKey(side === 'mine' ? st.myDeck : st.oppDeck);
+    const art = h('span', { class: 'ds-slot-art', 'aria-hidden': 'true' });
+    if (d) artInto(art, signatureCard(d));
+    const lbl = d ? deckLabel(d) : null;
+    const who = side === 'mine' ? 'Your deck' : `Opponent · ${aiName(st.persona.difficulty)}`;
+    const name = lbl ? lbl.title : side === 'mine' ? 'Choose a deck' : 'Random meta deck';
+    const sub = lbl ? lbl.sub : side === 'mine' ? 'Pick one below' : 'A new one every duel';
+    return h(
       'button',
-      { type: 'button', class: 'flow-step-btn', onclick: () => (n === 1 ? show(1) : st.myDeck ? show(2) : toast('Choose your deck first.', 'error')) },
-      h('span', { class: 'flow-num' }, String(n)),
-      h('span', null, label),
-    );
-  const s1 = stepBtn(1, 'Your deck');
-  const s2 = stepBtn(2, 'Opponent');
-  const steps = h('nav', { class: 'flow-steps', 'aria-label': 'Setup steps' }, s1, h('span', { class: 'flow-line', 'aria-hidden': 'true' }), s2);
-  const stage = h('div', { class: 'flow-stage' });
-
-  // ---- step 1: your deck
-  function deckStep() {
-    const groups = deckGroups(decks);
-    const rows = groups.filter((g) => g.decks.length).length;
-    return h(
-      'div',
-      { class: ['flow-pane', rows <= 2 && 'flow-roomy'] },
-      ...groups
-        .filter((g) => g.decks.length)
-        .map((g) =>
-          lobbySection(
-            g.title,
-            g.key === 'mine' ? linkButton('Deck Builder', () => go('deck-builder')) : h('span', { class: 'lob-count' }, String(g.decks.length)),
-            deckCarousel(
-              g.decks,
-              st.myDeck,
-              (d) => {
-                st.myDeck = d?.key ?? null;
-                persist();
-                if (d) setTimeout(() => show(2), 140);
-              },
-              { keepOrder: true, label: `Your deck: ${g.title}`, newDeck: g.key === 'mine' ? () => go('deck-builder') : undefined },
-            ),
-          ),
-        ),
-      groups[0].decks.length
-        ? null
-        : h(
-            'button',
-            { type: 'button', class: 'home-row flow-build', onclick: () => go('deck-builder') },
-            h('span', { class: 'home-row-icon' }, icon('plus')),
-            h('span', { class: 'home-row-label' }, 'Build your own deck'),
-            icon('chevron'),
-          ),
-    );
-  }
-
-  // ---- step 2: opponent
-  const matchup = h('div', { class: 'mu' });
-  const drawMatchup = () => {
-    const mine = deckFromKey(st.myDeck);
-    const opp = deckFromKey(st.oppDeck);
-    const side = (d: DeckInfo | null, who: string, name: string, onclick?: () => void) =>
-      h(
-        onclick ? 'button' : 'div',
-        { class: 'mu-side', type: onclick ? 'button' : undefined, onclick, title: onclick ? 'Change your deck' : undefined },
-        d ? deckArt(d, 'mu-art') : h('span', { class: 'mu-art mu-art--random' }, icon('dice')),
-        h('span', { class: 'mu-text' }, h('span', { class: 'mu-who' }, who), h('b', null, name)),
-      );
-    matchup.replaceChildren(
-      side(mine, 'You', mine?.name ?? 'No deck', () => show(1)),
-      h('span', { class: 'mu-vs' }, 'vs'),
-      side(opp, st.persona.name, opp?.name ?? 'Random deck'),
+      {
+        type: 'button',
+        class: ['ds-slot', `ds-slot--${side}`, target === side && 'is-active', !d && 'is-empty'],
+        style: d ? { '--deck': d.color } : undefined,
+        'aria-pressed': target === side ? 'true' : 'false',
+        onclick: () => {
+          target = side;
+          draw();
+        },
+      },
+      art,
+      d ? null : h('span', { class: 'ds-slot-mystery', 'aria-hidden': 'true' }, side === 'mine' ? icon('plus') : '?'),
+      h('span', { class: 'ds-slot-text' }, h('small', null, who), h('b', null, name), h('span', null, sub)),
+      h('span', { class: 'ds-slot-edit' }, target === side ? 'Choosing' : 'Change'),
     );
   };
-  const changed = () => {
+
+  // ---- the deck grid
+  const grid = h('div', { class: 'ds-grid' });
+  const head = h('div', { class: 'ds-head' });
+  const pick = (d: DeckInfo | null) => {
+    if (target === 'mine') {
+      if (!d) return;
+      st.myDeck = d.key;
+      target = 'opp';
+    } else st.oppDeck = d?.key ?? null;
     persist();
-    drawMatchup();
+    draw();
+    if (target === 'opp' && d) match.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
   };
-  function oppStep() {
-    drawMatchup();
-    return h(
-      'div',
-      { class: 'flow-pane flow-opp' },
-      matchup,
-      lobbySection('Opponent deck', null, deckShelf(decks, st.oppDeck, (d) => ((st.oppDeck = d?.key ?? null), changed()), { random: true, label: 'Opponent deck' })),
-      h('div', { class: 'lob-group opp-group' }, opponentEditor(st.persona, changed, { hideDifficulty: true })),
-      stickyBar(
-        h(
-          'div',
-          { class: 'flow-opts' },
-          segmented<Difficulty>(
-            [
-              { value: 'easy', label: 'Easy', hint: 'Makes mistakes, plays loosely' },
-              { value: 'normal', label: 'Normal', hint: 'Thinks a few plays ahead' },
-              { value: 'hard', label: 'Hard', hint: 'Reads your set cards, plans two turns ahead' },
-            ],
-            st.persona.difficulty,
-            (v) => ((st.persona.difficulty = v), changed()),
-            'AI difficulty',
-          ),
-          segmented<1 | 3>(
-            [
-              { value: 1, label: 'Single', hint: 'One game' },
-              { value: 3, label: 'Bo3', hint: 'Best of three: first to two wins' },
-            ],
-            st.bestOf,
-            (v) => ((st.bestOf = v), changed()),
-            'Match format',
-          ),
-        ),
-        ctaButton('Duel', () => void start(), 'swords'),
-      ),
+  const drawGrid = () => {
+    const chosen = target === 'mine' ? st.myDeck : st.oppDeck;
+    const g = groups.find((x) => x.key === tab) ?? groups[0];
+    const random =
+      target === 'opp'
+        ? h(
+            'button',
+            { type: 'button', class: ['hm-deck-btn', 'ds-random', !st.oppDeck && 'is-selected'], onclick: () => pick(null) },
+            h('span', { class: 'ds-random-icon', 'aria-hidden': 'true' }, icon('dice')),
+            !st.oppDeck ? h('span', { class: 'hm-deck-check', 'aria-hidden': 'true' }, icon('check')) : null,
+            h('span', { class: 'hm-deck-text' }, h('b', null, 'Random'), h('small', null, 'A meta deck, new every duel')),
+          )
+        : null;
+    grid.replaceChildren(
+      ...(random ? [random as HTMLElement] : []),
+      ...(g?.decks ?? []).map((d) => deckCard(d, { onclick: () => pick(d), selected: d.key === chosen, info: true })),
+      ...(g?.key === 'mine' && target === 'mine'
+        ? [h('button', { type: 'button', class: ['hm-deck-btn', 'ds-random'], onclick: () => go('deck-builder') }, h('span', { class: 'ds-random-icon', 'aria-hidden': 'true' }, icon('plus')), h('span', { class: 'hm-deck-text' }, h('b', null, 'New deck'), h('small', null, 'Open the deck builder')))]
+        : []),
     );
-  }
+    head.replaceChildren(
+      h('h2', null, target === 'mine' ? 'Choose your deck' : 'Choose the opponent’s deck'),
+      groups.length <= 1
+        ? ''
+        : h(
+            'div',
+            { class: 'ds-tabs', role: 'tablist' },
+            ...groups.map((x) =>
+              h(
+                'button',
+                { type: 'button', role: 'tab', class: ['ds-tab', x.key === tab && 'on'], 'aria-selected': x.key === tab ? 'true' : 'false', onclick: () => ((tab = x.key), drawGrid()) },
+                x.key === 'archetypes' ? 'Meta' : x.key === 'winners' ? 'Tournament lists' : 'Your decks',
+                h('span', null, String(x.decks.length)),
+              ),
+            ),
+          )
+    );
+  };
+  const draw = () => {
+    match.replaceChildren(slot('mine'), h('span', { class: 'hm-vs-badge ds-vs', 'aria-hidden': 'true' }, 'VS'), slot('opp'));
+    drawGrid();
+    duelBtn.disabled = !st.myDeck;
+  };
 
-  function show(n: 1 | 2) {
-    if (n === 2 && !deckFromKey(st.myDeck)) n = 1;
-    const dir = n > step ? 'fwd' : n < step ? 'back' : '';
-    step = n;
-    const pane = n === 1 ? deckStep() : oppStep();
-    if (dir) pane.classList.add(`flow-${dir}`);
-    stage.replaceChildren(pane);
-    s1.classList.toggle('on', n === 1);
-    s2.classList.toggle('on', n === 2);
-    s1.classList.toggle('done', n === 2);
-    s1.setAttribute('aria-current', n === 1 ? 'step' : 'false');
-    s2.setAttribute('aria-current', n === 2 ? 'step' : 'false');
-    const lbl = el.querySelector('.frame-back-label');
-    if (lbl) lbl.textContent = n === 2 ? 'Deck' : 'Duel';
-    el.querySelector('.frame-back')?.setAttribute('aria-label', n === 2 ? 'Back to deck choice' : 'Back to Duel');
-    if (dir) scrollToTop();
-  }
+  // ---- the bar: difficulty, format and Duel
+  const duelBtn = h('button', { type: 'button', class: 'hm-cta ds-cta', 'data-test': 'setup-duel', onclick: () => void start() }, icon('swords'), h('span', null, 'Duel'), h('kbd', { class: 'hm-kbd', 'aria-hidden': 'true' }, '↵')) as HTMLButtonElement;
+  const bar = h(
+    'div',
+    { class: 'ds-bar' },
+    h(
+      'div',
+      { class: 'ds-opts' },
+      segmented<Difficulty>(
+        [
+          { value: 'easy', label: 'Easy', hint: 'Makes mistakes, plays loosely' },
+          { value: 'normal', label: 'Normal', hint: 'Thinks a few plays ahead' },
+          { value: 'hard', label: 'Hard', hint: 'Reads your set cards, plans two turns ahead' },
+        ],
+        st.persona.difficulty,
+        (v) => ((st.persona.difficulty = v), persist(), draw()),
+        'AI difficulty',
+      ),
+      segmented<1 | 3>(
+        [
+          { value: 1, label: 'Single', hint: 'One game' },
+          { value: 3, label: 'Best of 3', hint: 'First to two wins' },
+        ],
+        st.bestOf,
+        (v) => ((st.bestOf = v), persist()),
+        'Match format',
+      ),
+    ),
+    duelBtn,
+  );
 
+  let starting = false;
   async function start() {
     const mine = deckFromKey(st.myDeck);
-    if (!mine) return show(1);
-    if (!(await confirmDeckProblems(mine))) return;
-    const opp = deckFromKey(st.oppDeck) ?? randomPremade();
-    if (!opp) return toast('No opponent decks are available yet.', 'error');
-    await playVsAI(mine, opp, { ...st.persona }, st.bestOf);
+    if (!mine) {
+      target = 'mine';
+      draw();
+      return toast('Choose your deck first.', 'error');
+    }
+    if (starting) return;
+    starting = true;
+    try {
+      if (!(await confirmDeckProblems(mine))) return;
+      const randomOpp = !deckFromKey(st.oppDeck);
+      const opp = deckFromKey(st.oppDeck) ?? randomPremade(mine.ref.kind === 'premade' ? mine.ref.id : undefined);
+      if (!opp) return void toast('No opponent decks are available yet.', 'error');
+      await playVsAI(mine, opp, { ...st.persona }, st.bestOf, randomOpp);
+    } finally {
+      starting = false;
+    }
   }
 
-  const el = frame('Duel vs AI', { cls: 'lobby-screen duel-flow', compact: true, backTo: () => (step === 2 ? show(1) : go('title')), backLabel: 'Play' }, steps, stage);
-  show(1);
-  return {
-    el,
-    onEscape: () => {
-      if (step !== 2) return false;
-      show(1);
-      return true;
-    },
+  const body = h('div', { class: 'ds' }, match, h('section', { class: 'ds-picker' }, head, grid), bar);
+  const el = frame('Duel vs AI', { cls: 'ds-screen', compact: true, backTo: () => go('title'), backLabel: 'Play' }, body);
+  draw();
+  const onKey = (e: KeyboardEvent) => {
+    if (e.key !== 'Enter' || e.repeat || e.metaKey || e.ctrlKey || e.altKey) return;
+    const a = document.activeElement;
+    if (a && a !== document.body && a.closest('button, a, input, textarea, select, [contenteditable], [role=button]')) return;
+    if (document.querySelector('.modal-backdrop, .dlg-layer.is-open')) return;
+    e.preventDefault();
+    void start();
   };
+  document.addEventListener('keydown', onKey);
+  return { el, dispose: () => document.removeEventListener('keydown', onKey) };
 }
 
 interface VsAIMeta {
@@ -259,13 +269,13 @@ export async function playVsAI(mine: DeckInfo, opp: DeckInfo, persona: PersonaSt
   const s = getSettings();
   const sides: [DuelSide, DuelSide] = [
     { name: s.playerName, deck: toDeckList(mine), avatar: s.avatar, sleeve: s.sleeve, control: 'human', title: mine.name },
-    { name: persona.name, deck: toDeckList(opp), avatar: persona.avatar, sleeve: randomSleeve(), control: persona.difficulty, title: opp.name },
+    { name: aiName(persona.difficulty), deck: toDeckList(opp), avatar: persona.avatar, sleeve: randomSleeve(), control: persona.difficulty, title: opp.name },
   ];
   const meta: VsAIMeta = { mine: mine.key, mineName: mine.name, opp: opp.key, oppName: opp.name, persona: { ...persona }, randomOpp };
   const setup: MatchSetup = {
     sides,
     bestOf,
-    caption: `vs ${persona.name} (${opp.name})`,
+    caption: `vs ${aiName(persona.difficulty)} (${opp.name})`,
     stats: { deckKey: mine.key, deckName: mine.name },
     resume: { kind: 'vsai', key: `vsai:${Date.now().toString(36)}`, route: 'duel', meta: meta as unknown as Record<string, unknown> },
   };
@@ -293,7 +303,7 @@ async function playVsAISetup(setup: MatchSetup) {
   const res = outcome.result === 'a' ? 'W' : outcome.result === 'b' ? 'L' : 'D';
   const wa = outcome.games.filter((g) => g.winner === 0).length;
   const wb = outcome.games.filter((g) => g.winner === 1).length;
-  recordMatch({ date: Date.now(), deckName: m.mineName, oppName: persona.name, oppDeck: m.oppName, result: res, score: `${wa}-${wb}`, context: 'Duel vs AI' });
+  recordMatch({ date: Date.now(), deckName: m.mineName, oppName: aiName(persona.difficulty), oppDeck: m.oppName, result: res, score: `${wa}-${wb}`, context: 'Duel vs AI' });
   // the deck you just played is the one Home's Duel button uses next
   saveJSON(SETUP_KEY, { ...loadJSON<Partial<DuelSetupState>>(SETUP_KEY, {}), myDeck: m.mine });
   const mine = () => deckFromKey(m.mine);

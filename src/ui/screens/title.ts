@@ -7,15 +7,16 @@ import { FORBIDDEN, LIMITED, SEMI_LIMITED } from '../../cards/banlist';
 import { getSettings, loadJSON } from '../settings';
 import { cardArtBackground } from '../cards/images';
 import { renderCard } from './ext';
-import { artInto, deckEvent, signatureCard } from './components';
+import { deckEvent, signatureCard } from './components';
 import { h, icon } from './dom';
 import { go, type Screen } from './nav';
 import { friendsLocalsLive } from './friendLocals';
-import { allDeckInfos, getProfile, type DeckInfo } from './store';
+import { allDeckInfos, getProfile } from './store';
 import { loadActiveDuel } from '../duel/resume';
 import { resumeDuelCard } from './resumeCard';
 import { browserBanner } from './report';
 import { lastDeck, quickDuel } from './duelSetup';
+import { deckCard } from './deckCard';
 import './playHome.css';
 
 type IconName = Parameters<typeof icon>[0];
@@ -113,7 +114,7 @@ export function titleScreen(): Screen {
     'section',
     { class: 'hm-section' },
     h('div', { class: 'hm-head' }, h('h2', null, 'Play as'), h('button', { type: 'button', class: 'hm-more', onclick: () => go('duel') }, 'All decks', icon('chevron'))),
-    h('div', { class: 'hm-decks' }, ...meta.map((d) => deckButton(d, () => start(d.key)))),
+    h('div', { class: 'hm-decks' }, ...meta.map((d) => deckCard(d, { onclick: () => start(d.key) }))),
   );
 
   // ---- with friends, and the rest
@@ -190,35 +191,6 @@ export function titleScreen(): Screen {
   };
   document.addEventListener('keydown', onKey);
   return { el, dispose: () => document.removeEventListener('keydown', onKey) };
-}
-
-function deckButton(d: DeckInfo, onclick: () => void) {
-  const art = h('span', { class: 'hm-deck-art', 'aria-hidden': 'true' });
-  artInto(art, signatureCard(d));
-  const btn = h(
-    'button',
-    { type: 'button', class: 'hm-deck-btn', style: { '--deck': d.color }, 'aria-label': `Duel as ${d.name}`, onclick },
-    art,
-    h('span', { class: 'hm-deck-tier' }, `Tier ${d.tier}`),
-    h('span', { class: 'hm-deck-play', 'aria-hidden': 'true' }, icon('play')),
-    h('span', { class: 'hm-deck-text' }, h('b', null, d.name), h('small', null, d.archetype)),
-    h('span', { class: 'hm-glare', 'aria-hidden': 'true' }),
-  );
-  // tilt toward the cursor (a mouse only; touch screens just tap)
-  btn.addEventListener('pointermove', (e) => {
-    if (e.pointerType !== 'mouse') return;
-    const r = btn.getBoundingClientRect();
-    const x = (e.clientX - r.left) / r.width;
-    const y = (e.clientY - r.top) / r.height;
-    btn.style.setProperty('--rx', `${((0.5 - y) * 10).toFixed(2)}deg`);
-    btn.style.setProperty('--ry', `${((x - 0.5) * 12).toFixed(2)}deg`);
-    btn.style.setProperty('--gx', `${(x * 100).toFixed(1)}%`);
-    btn.style.setProperty('--gy', `${(y * 100).toFixed(1)}%`);
-  });
-  btn.addEventListener('pointerleave', () => {
-    for (const k of ['--rx', '--ry', '--gx', '--gy']) btn.style.removeProperty(k);
-  });
-  return btn;
 }
 
 /** Home row under the banlist (same style): the in-app Guide. Also shown on How to Play. */

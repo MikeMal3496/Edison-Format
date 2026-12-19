@@ -263,7 +263,9 @@ export function fromSavedSide(s: SavedSide): DuelSide | null {
 /** "vs Rei Mori · Game 2 · Turn 7" */
 export function duelSummary(d: SavedDuel): { opponent: string; line: string } {
   const human = d.setup.sides[0].control === 'human' ? 0 : 1;
-  const opponent = d.setup.sides[1 - human].name;
+  const opp = d.setup.sides[1 - human];
+  // against the AI: its difficulty, not a made-up name (duels saved before the names were dropped too)
+  const opponent = d.tag.kind === 'vsai' && opp.control !== 'human' ? `${opp.control[0].toUpperCase()}${opp.control.slice(1)} AI` : opp.name;
   const parts = [`vs ${opponent}`];
   const gameNo = (d.game?.index ?? d.games.length) + 1;
   if (d.setup.bestOf === 3 || gameNo > 1) parts.push(`Game ${gameNo}`);

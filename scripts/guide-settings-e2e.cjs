@@ -164,8 +164,8 @@ async function openSheet(page) {
 
 async function aiDuel(page) {
   await page.goto(BASE + '#/duel');
-  await page.locator(`${live} .dkc-box`).first().click();
-  const go = page.locator(`${live} button.cta`, { hasText: 'Duel' }).last();
+  await page.locator(`${live} .hm-deck-btn`).first().click();
+  const go = page.locator(`${live} [data-test=setup-duel]`).last();
   await go.waitFor({ timeout: 10000 });
   await go.click();
   await page.waitForSelector('.duel-root.awaiting-action, .duel-root .dlg-layer.is-open', { timeout: 30000 });
