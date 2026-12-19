@@ -58,7 +58,7 @@ async function duelPage(browser, viewport) {
   const ctx = await browser.newContext({ viewport, deviceScaleFactor: 2, hasTouch: true, isMobile: true });
   await ctx.route(/^https?:\/\/(?!127\.0\.0\.1)/, (r) => r.abort());
   await ctx.addInitScript(() => {
-    localStorage.setItem('edison.settings.v1', JSON.stringify({ animationSpeed: 0.5, sound: false, music: false, officialImages: false }));
+    localStorage.setItem('edison.settings.v1', JSON.stringify({ animationSpeed: 0.5, sound: false, music: false }));
     localStorage.setItem('edison.hint.hold', '1');
     localStorage.setItem('edison.hint.shuffle', '1');
   });

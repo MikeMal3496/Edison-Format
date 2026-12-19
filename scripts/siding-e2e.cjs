@@ -46,7 +46,7 @@ async function newPage(browser, { landscape = false, settings = {} } = {}) {
   await page.evaluate(
     ({ s, deck }) => {
       localStorage.clear();
-      localStorage.setItem('edison.settings.v1', JSON.stringify({ animationSpeed: 0.15, sound: false, music: false, confirmEndTurn: false, officialImages: false, ...s }));
+      localStorage.setItem('edison.settings.v1', JSON.stringify({ animationSpeed: 0.15, sound: false, music: false, confirmEndTurn: false, ...s }));
       localStorage.setItem('edison.settings.musicOn.v1', 'true');
       localStorage.setItem('edison.settings.artOn.v1', 'true');
       localStorage.setItem('edison.settings.firstDraw.v1', 'true');

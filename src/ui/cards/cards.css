@@ -178,10 +178,11 @@
   display: block;
   pointer-events: none;
 }
-.yc-art img.official-art {
+.yc-art img {
   object-fit: cover;
   object-position: center;
 }
+.yc-art:empty { background: radial-gradient(circle at 50% 40%, var(--f1), var(--f2) 70%, #000); }
 
 /* Text box */
 .yc-box {
@@ -310,11 +311,9 @@
   box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.16), inset 0 0 0 2px rgba(0, 0, 0, 0.25);
 }
 
-/* Real card scans (official images setting) */
-.yc--official { background: #111; }
-/* The real scan is on its way: show a plain face for a moment rather than the drawing. */
-.yc--awaiting-art { background: #15171b; }
-.yc--awaiting-art > :not(.yc-limit):not(.yc-badge) { visibility: hidden; }
+/* Real card scans (every card with a picture). Until the picture arrives (a few ms from the cache) the card
+   is a plain face in its frame colour, never a drawing. */
+.yc--official { background: linear-gradient(160deg, var(--f1), var(--f2)); }
 .yc--official > .official-card {
   position: absolute;
   inset: 0;
@@ -323,4 +322,5 @@
   object-fit: cover;
   border-radius: inherit;
   display: block;
+  pointer-events: none;
 }

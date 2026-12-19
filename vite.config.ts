@@ -45,6 +45,24 @@ function labBuild(): Plugin {
 }
 
 /**
+ * The card pictures (public/cards, about 1,400 cards in three sizes) are served once, by the app at the site root.
+ * The Lab uses the app's copies and the single-file build uses YGOPRODeck's, so drop the copy Vite makes there.
+ */
+function noCardCopies(): Plugin {
+  let outDir = '';
+  return {
+    name: 'edison-no-card-copies',
+    apply: 'build',
+    configResolved(c) {
+      outDir = c.build.outDir;
+    },
+    closeBundle() {
+      fs.rmSync(path.join(outDir, 'cards'), { recursive: true, force: true });
+    },
+  };
+}
+
+/**
  * The Lab's painted backdrops (src/lab/art) belong to the Lab only. The other builds drop src/lab's code, but
  * Vite still copies the image files it saw there into the output, unreferenced. Remove them, so the normal app
  * never ships them.
@@ -66,8 +84,14 @@ function noLabArt(): Plugin {
 export default defineConfig(({ mode }) => ({
   base: './',
   // __LAB__ is a build-time constant: the normal build drops every `if (__LAB__)` branch and never loads src/lab
-  define: { __BUILD_ID__: JSON.stringify(BUILD_ID), __LAB__: JSON.stringify(mode === 'lab') },
-  plugins: mode === 'single' ? [noLabArt(), viteSingleFile()] : mode === 'lab' ? [versionFile(), labBuild()] : [versionFile(), noLabArt()],
+  // __CARD_IMG_BASE__: where the card pictures are (public/cards, filled by `npm run card-images`); the Lab lives one
+  // folder down and shares the app's copies; the single-file build has none and uses YGOPRODeck's (src/ui/cards/images.ts)
+  define: {
+    __BUILD_ID__: JSON.stringify(BUILD_ID),
+    __LAB__: JSON.stringify(mode === 'lab'),
+    __CARD_IMG_BASE__: JSON.stringify(mode === 'single' ? '' : mode === 'lab' ? '../cards/' : './cards/'),
+  },
+  plugins: mode === 'single' ? [noLabArt(), noCardCopies(), viteSingleFile()] : mode === 'lab' ? [versionFile(), labBuild(), noCardCopies()] : [versionFile(), noLabArt()],
   build: {
     outDir: mode === 'single' ? 'dist-single' : mode === 'lab' ? 'dist/lab' : 'dist',
     target: 'es2020',

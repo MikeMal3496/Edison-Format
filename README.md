@@ -6,9 +6,8 @@ opponents, a deck builder, booster packs and a collection, Draft and Sealed, a s
 tournament scene, and online duels and tournaments with friends. It installs to your home screen
 and works offline.
 
-> Fan-made, non-commercial project. Card names and artwork belong to their owners; official card images
-> load from YGOPRODeck when enabled (Settings → Official card images), otherwise card art is drawn by the
-> app, and card texts are paraphrased.
+> Fan-made, non-commercial project. Card names and artwork belong to their owners; card images come
+> from the YGOPRODeck database, and card texts are paraphrased.
 
 <p align="center">
   <img src="docs/screenshots/home.png" width="200" alt="Home screen">
@@ -87,8 +86,9 @@ and works offline.
 - **Customization**: real-world sleeves and playmats: matte, gloss and foil sleeves, plain neoprene, felt
   and the starter-deck paper mat, and art mats and art sleeves printed with any card's official artwork (or a
   photo of your own). Six event mats are earned at Regionals, the SJC and Nationals. Player name, animation speed.
-- **Official card images (optional)**: Settings → "Load official card images" fetches artwork
-  from the public YGOPRODeck database when online, and falls back to generated art.
+- **Card images**: every card shows its real scan. The pictures come from the public YGOPRODeck database at
+  build time (`scripts/card-images.ts`) and are served by the app itself as small WebP files, cached for offline
+  play. After adding cards, run `npm run card-images:map` (and `npm run card-images` to download them locally).
 - **Back up and restore**: Settings → Data saves your decks, collection, stats and settings as one
   file, and restores them on this or another phone ("Your music" files are not included).
 - **Report a problem**: builds a bug report with your device details that you can share or copy.

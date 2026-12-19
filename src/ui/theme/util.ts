@@ -1,4 +1,4 @@
-// Small deterministic helpers shared by the procedural graphics (cards, sleeves, playmats, avatars).
+// Small deterministic helpers shared by the CSS/SVG theme code (sleeves, playmats, avatars).
 
 /** FNV-1a 32-bit string hash. */
 export function hashString(s: string): number {
@@ -10,37 +10,8 @@ export function hashString(s: string): number {
   return h >>> 0;
 }
 
-/** Seeded PRNG (mulberry32) with convenience helpers. */
-export class Rand {
-  private s: number;
-  constructor(seed: number | string) {
-    this.s = (typeof seed === 'string' ? hashString(seed) : seed) >>> 0 || 0x9e3779b9;
-  }
-  next(): number {
-    let t = (this.s += 0x6d2b79f5);
-    t = Math.imul(t ^ (t >>> 15), t | 1);
-    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  }
-  range(a: number, b: number) {
-    return a + (b - a) * this.next();
-  }
-  int(n: number) {
-    return Math.floor(this.next() * n);
-  }
-  pick<T>(arr: readonly T[]): T {
-    return arr[this.int(arr.length)];
-  }
-  chance(p: number) {
-    return this.next() < p;
-  }
-}
-
 export function svgUri(svg: string): string {
   return `url("data:image/svg+xml;utf8,${encodeURIComponent(svg)}")`;
-}
-export function svgSrc(svg: string): string {
-  return `data:image/svg+xml;utf8,${encodeURIComponent(svg)}`;
 }
 
 export function esc(s: string): string {
@@ -118,26 +89,3 @@ export function rgba(hex: string, a: number): string {
   return `rgba(${r},${g},${b},${a})`;
 }
 
-/** Regular polygon / star points helper. */
-export function starPoints(cx: number, cy: number, n: number, r1: number, r2: number, rot = -90): string {
-  const pts: string[] = [];
-  for (let i = 0; i < n * 2; i++) {
-    const r = i % 2 === 0 ? r1 : r2;
-    const a = ((rot + (i * 180) / n) * Math.PI) / 180;
-    pts.push(`${(cx + r * Math.cos(a)).toFixed(2)},${(cy + r * Math.sin(a)).toFixed(2)}`);
-  }
-  return pts.join(' ');
-}
-
-export function polyPoints(cx: number, cy: number, n: number, r: number, rot = -90): string {
-  const pts: string[] = [];
-  for (let i = 0; i < n; i++) {
-    const a = ((rot + (i * 360) / n) * Math.PI) / 180;
-    pts.push(`${(cx + r * Math.cos(a)).toFixed(2)},${(cy + r * Math.sin(a)).toFixed(2)}`);
-  }
-  return pts.join(' ');
-}
-
-export function f2(n: number) {
-  return Number(n.toFixed(2));
-}

@@ -138,11 +138,9 @@ function imagesSection() {
     h(
       'p',
       null,
-      'The app draws its own artwork for every card, so it works offline. With ',
-      b('Settings → Display → Official card images'),
-      ' switched on (the default), it looks each card up by name in the public ',
+      'Every card shows its real card scan (from the public ',
       b('YGOPRODeck'),
-      ' card database and shows the official art, saved on your phone after the first time. If a picture can’t load because you’re offline or a network blocks it, the drawn art stays. The pictures are only for looks; a card’s rules come from the sources above, not from the image.',
+      ' card database), served by the app and saved on your phone after the first time, so it works offline. If a picture can’t load because you’re offline and haven’t seen that card yet, the card shows its printed text instead. The pictures are only for looks; a card’s rules come from the sources above, not from the image.',
     ),
   );
 }

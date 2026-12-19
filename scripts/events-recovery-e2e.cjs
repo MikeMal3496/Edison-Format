@@ -27,7 +27,7 @@ const path = require('path');
 const DIST = path.join(__dirname, '..', 'dist');
 const PORT = 8391;
 const BASE = `http://127.0.0.1:${PORT}/`;
-const SETTINGS = { 'edison.settings.v1': JSON.stringify({ animationSpeed: 0, sound: false, music: false, haptics: false, confirmEndTurn: false, officialImages: false, playerName: 'Tester', nameChosen: true }), 'edison.hint.hold': '1' };
+const SETTINGS = { 'edison.settings.v1': JSON.stringify({ animationSpeed: 0, sound: false, music: false, haptics: false, confirmEndTurn: false, playerName: 'Tester', nameChosen: true }), 'edison.hint.hold': '1' };
 
 let failures = 0;
 let checks = 0;
@@ -239,10 +239,9 @@ async function scenario(browser, name, storage, { hash, tapResume, until, then }
     ok(!after['edison.events.active.v1'] && !after['edison.duel.active.v1'], 'E: the event and its saved duel are gone');
 
     // F. the app was killed while on the event screen (the open mark is still there): it opens on Home,
-    // says so, and turns music off and official card scans off for this launch only (the setting stays on: the mats,
-    // sleeves and cards are official art, and losing it for good left everything on the drawn art)
+    // says so, and turns music off (card pictures stay: they are small files now)
     const killed = { ...withDuel((d) => (d.live = false)), 'edison.boot.v1': JSON.stringify({ hash: '#/events?view=run', at: Date.now() }) };
-    killed['edison.settings.v1'] = JSON.stringify({ ...JSON.parse(killed['edison.settings.v1']), music: true, officialImages: true });
+    killed['edison.settings.v1'] = JSON.stringify({ ...JSON.parse(killed['edison.settings.v1']), music: true });
     await scenario(browser, 'F killed on screen', killed, {
       hash: '#/events?view=run',
       until: '.ui-toast',
@@ -251,8 +250,6 @@ async function scenario(browser, name, storage, { hash, tapResume, until, then }
         ok(/closed unexpectedly/.test(await page.locator('.ui-toast').first().textContent()), 'F: says the app closed unexpectedly');
         const st = await page.evaluate(() => JSON.parse(localStorage.getItem('edison.settings.v1')));
         ok(st.music === false, 'F: music is off');
-        ok(st.officialImages === true, 'F: the official images setting stays on (paused for this launch only)');
-        ok(/until you reopen/.test(await page.locator('.ui-toast').first().textContent()), 'F: says card images come back on reopen');
         ok(!!(await page.locator('.home-resume--duel').count()), 'F: the duel can still be resumed from Home');
       },
     });

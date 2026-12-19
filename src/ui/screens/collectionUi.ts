@@ -6,8 +6,7 @@ import { packImageUrl, packThumbUrl, playableSet } from '../../collection/catalo
 import { PACK_FORMATS } from '../../collection/packs';
 import { STRUCTURE_DECKS } from '../../collection/sets';
 import { RARITY_NAMES, type Rarity } from '../../collection/types';
-import { attachOfficialArt } from '../cards/officialArt';
-import { cardArtSrc, renderCard } from '../cards/render';
+import { artThumb, renderCard } from '../cards/render';
 import { h } from './dom';
 
 export { packImageUrl };
@@ -18,8 +17,7 @@ const badImages = new Set<string>();
 const year = (iso: string) => iso.slice(0, 4);
 
 /**
- * A booster pack. The drawn design is always present underneath; the official image is
- * layered on top once it has actually loaded.
+ * A booster pack: a CSS wrapper with the featured card's artwork in its window.
  */
 export function packArt(code: string, opts: { cls?: string; image?: boolean } = {}): HTMLElement {
   const set = playableSet(code);
@@ -31,8 +29,7 @@ export function packArt(code: string, opts: { cls?: string; image?: boolean } = 
   const featured = data?.featured ? findCard(data.featured) : undefined;
   const win = h('div', { class: 'pk-window' });
   if (featured) {
-    win.appendChild(h('img', { src: cardArtSrc(featured), alt: '', draggable: false, decoding: 'async' }));
-    attachOfficialArt(win, featured.name);
+    win.appendChild(artThumb(featured));
   }
   const el = h(
     'div',

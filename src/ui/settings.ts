@@ -32,8 +32,6 @@ export interface Settings {
   confirmEndTurn: boolean;
   /** Drag a card in your hand up onto the field to play it (duel/swipe.ts). */
   swipeToPlay: boolean;
-  /** Opt-in: show official card artwork fetched from the YGOPRODeck database. */
-  officialImages: boolean;
   /** Built-in music tracks the player switched off (track ids). */
   musicOff: string[];
   /** Play a friend: PeerJS signalling server ("host:port/path"); empty = the free PeerJS cloud. */
@@ -60,7 +58,6 @@ export const DEFAULT_SETTINGS: Settings = {
   showLog: true,
   confirmEndTurn: false,
   swipeToPlay: true,
-  officialImages: true,
   musicOff: [],
   netServer: '',
 };
@@ -70,9 +67,9 @@ const KEY = 'edison.settings.v1';
 const MUSIC_ON_KEY = 'edison.settings.musicOn.v1';
 /** One-time switch: the first-turn draw used to default to the modern rule; saved profiles get the Edison rule once. */
 const EDISON_DRAW_KEY = 'edison.settings.firstDraw.v1';
-/** One-time switch: the crash breaker used to turn Official card images off for good (and mats, sleeves and cards are
- *  official art), so saved profiles get the default (on) back once. */
-const ART_ON_KEY = 'edison.settings.artOn.v1';
+/** Storage the app no longer uses: the old card picture lookups (pictures are now known at build time) and their
+ *  setting's one-time switch. Removed once, to give the space back. */
+const STALE_KEYS = ['edison.officialArt.v1', 'edison.officialArt.v2', 'edison.officialArt.miss.v2', 'edison.settings.artOn.v1'];
 let current: Settings | null = null;
 const listeners = new Set<(s: Settings) => void>();
 
@@ -105,9 +102,14 @@ export function getSettings(): Settings {
       delete saved.skipFirstDraw;
       saveJSON(EDISON_DRAW_KEY, true);
     }
-    if (!loadJSON(ART_ON_KEY, false)) {
-      delete saved.officialImages;
-      saveJSON(ART_ON_KEY, true);
+    if ('officialImages' in saved) {
+      delete (saved as Record<string, unknown>).officialImages;
+      saveJSON(KEY, saved);
+    }
+    try {
+      for (const k of STALE_KEYS) localStorage.removeItem(k);
+    } catch {
+      /* storage unavailable */
     }
     current = { ...DEFAULT_SETTINGS, ...saved };
   }

@@ -39,7 +39,7 @@ import { FriendSession, botLevel, clientId, errorText, mePlayer, query, serverCo
 import { avatar, packIcon } from './locals';
 import { frame, go, lockNav, scrollToTop, type Screen } from './nav';
 import { allDeckInfos, ordinal, type DeckInfo } from './store';
-import { artInto } from './title';
+import { artInto } from './components';
 import { editName, ensureName, nameChip } from './playerName';
 
 declare const __BUILD_ID__: string;

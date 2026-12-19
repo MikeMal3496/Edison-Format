@@ -2,10 +2,11 @@
 // Sound effects (./audio/sfx/, about 0.4 MB) are pre-cached in their own cache, which survives app
 // updates. Music (./audio/music/) is cached the first time each track plays, keeping at most about
 // 8 MB of it (the least recently played tracks are dropped first).
-const VERSION = 'edison-v9';
+const VERSION = 'edison-v10';
 // v2: v1 kept whatever came back, including the image host's errors (rate limit, blocked), so a card could stay
 // broken for good. Only pictures that loaded are kept now.
-const CARDS_CACHE = 'edison-cards-v2';
+// v3: card pictures are the app's own small WebP files (./cards/); v2 held the old full-size scans, which are dropped.
+const CARDS_CACHE = 'edison-cards-v3';
 const SHELL = ['./', './index.html', './manifest.webmanifest', './icon-192.png', './apple-touch-icon.png'];
 // Bump when any file in public/audio/sfx/ changes.
 const SFX_CACHE = 'edison-sfx-v2';
@@ -133,7 +134,26 @@ self.addEventListener('fetch', (e) => {
     return;
   }
 
-  // Card images: keep a copy so each picture is only downloaded once, but only one that actually loaded. An <img>
+  // The app's card pictures (./cards/s|l|a/<id>.webp): cache first, in a cache kept across app updates (a picture
+  // never changes under its name). Only pictures that loaded are kept.
+  if (url.origin === self.location.origin && url.pathname.startsWith(new URL('./cards/', self.location.href).pathname)) {
+    e.respondWith(
+      caches.open(CARDS_CACHE).then((c) =>
+        c.match(req.url).then(
+          (hit) =>
+            hit ||
+            fetch(req).then((res) => {
+              if (res.ok && res.status === 200) c.put(req.url, res.clone());
+              return res;
+            }),
+        ),
+      ),
+    );
+    return;
+  }
+
+  // YGOPRODeck's copies (used when the app's own is missing): keep a copy so each picture is only downloaded once,
+  // but only one that actually loaded. An <img>
   // request is no-cors, whose answer can't be checked, so ask with CORS first and fall back to the page's request
   // (shown, not kept) if the host doesn't allow it.
   if (url.hostname === 'images.ygoprodeck.com' || url.hostname === 'ms.yugipedia.com') {

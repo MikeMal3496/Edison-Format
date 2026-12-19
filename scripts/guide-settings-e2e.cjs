@@ -42,7 +42,7 @@ const ok = (cond, msg) => {
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const shot = (page, name, fullPage = false) => page.screenshot({ path: path.join(OUT, `${name}.png`), fullPage });
 
-const SEED = { animationSpeed: 1, sound: false, music: false, haptics: false, confirmEndTurn: false, officialImages: false, responsePrompts: 'smart', showLog: true };
+const SEED = { animationSpeed: 1, sound: false, music: false, haptics: false, confirmEndTurn: false, responsePrompts: 'smart', showLog: true };
 
 async function phone(browser, errors) {
   const iphone = { ...devices['iPhone 13'] };

@@ -122,7 +122,7 @@ async function run(browser, seed, landscape) {
   await ctx.addInitScript(() => {
     if (sessionStorage.getItem('monkey.seeded')) return;
     sessionStorage.setItem('monkey.seeded', '1');
-    localStorage.setItem('edison.settings.v1', JSON.stringify({ animationSpeed: 0.1, sound: false, music: false, haptics: false, officialImages: false }));
+    localStorage.setItem('edison.settings.v1', JSON.stringify({ animationSpeed: 0.1, sound: false, music: false, haptics: false }));
     localStorage.setItem('edison.hint.hold', '1');
     // the share sheet does not exist here; never block on it
     window.__monkey = true;

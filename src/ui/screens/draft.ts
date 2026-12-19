@@ -66,8 +66,7 @@ import {
   type PackCard,
   type Rarity,
 } from '../../draft';
-import { cardArtSrc, renderCard } from '../cards/render';
-import { attachOfficialArt } from '../cards/officialArt';
+import { artThumb, renderCard } from '../cards/render';
 import { zoomCard } from '../cards/zoom';
 import type { DuelSide } from '../duel/api';
 import { getSettings, loadJSON, saveJSON } from '../settings';
@@ -228,8 +227,7 @@ function tile(c: CardData, r: Rarity | null, count = 1) {
 /** The booster pack wrapper (CSS-drawn, with a cover artwork window). */
 function packArt(n: number, label: string, sub: string) {
   const cover = card(PACK_COVERS[n % PACK_COVERS.length].toLowerCase().replace(/[^a-z0-9]+/g, '-'));
-  const win = h('div', { class: 'dr-pack-window' }, h('img', { src: cardArtSrc(cover), alt: '', draggable: false }));
-  attachOfficialArt(win, cover.name);
+  const win = h('div', { class: 'dr-pack-window' }, artThumb(cover));
   return h(
     'div',
     { class: 'dr-pack', style: { '--h': String(PACK_HUES[n % PACK_HUES.length]) } },

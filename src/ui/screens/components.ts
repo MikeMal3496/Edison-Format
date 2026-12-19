@@ -7,7 +7,7 @@ import { PREMADE_DECKS } from '../../decks';
 import { randomPersona } from '../../tournament/personas';
 import { badge, button, clear, h, icon, modal, segmented, type Child } from './dom';
 import { AVATAR_PRESETS, renderAvatar, renderCard } from './ext';
-import { getOfficialImage, officialArtEnabled } from '../cards/officialArt';
+import { cardArtBackground } from '../cards/images';
 import { getSettings } from '../settings';
 import { coverCard, deckCount, getCustomDeck, getProfile, type DeckInfo } from './store';
 import { haptic } from '../haptics';
@@ -168,18 +168,13 @@ export function signatureForDeckName(name: string | undefined, main?: { name: st
   return [...n].sort((a, b) => b[1] - a[1])[0]?.[0];
 }
 
-/** Fill an element with a card's official artwork as a background (fails quietly). */
+/** Fill an element with a card's artwork as a background (left as it is for a card without a picture). */
 export function artInto(el: HTMLElement, cardName: string | undefined) {
-  if (!cardName || !officialArtEnabled()) return el;
-  void getOfficialImage(cardName).then((img) => {
-    if (!img) return;
-    const pre = new Image();
-    pre.onload = () => {
-      el.style.backgroundImage = `url("${img.art}")`;
-      el.classList.add('has-art');
-    };
-    pre.src = img.art;
-  });
+  const bg = cardArtBackground(cardName);
+  if (bg) {
+    el.style.backgroundImage = bg;
+    el.classList.add('has-art');
+  }
   return el;
 }
 

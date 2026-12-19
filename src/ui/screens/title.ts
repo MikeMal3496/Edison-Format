@@ -6,14 +6,13 @@ import { REGULARS, loadRivals, nightDate, rivalTag } from '../../locals';
 import { getSettings, loadJSON } from '../settings';
 import { applyPlaymat } from '../theme/playmats';
 import { renderCard, sleevePreview } from './ext';
-import { signatureCard } from './components';
+import { artInto, signatureCard } from './components';
 import { allDeckInfos } from './store';
 import { findCard } from '../../cards';
 import { loadActiveTournament, currentRoundLabel } from '../../tournament/tournament';
 import { h, icon, type Child } from './dom';
 import { frame, go, type Screen } from './nav';
 import { friendsLocalsLive } from './friendLocals';
-import { getOfficialImage } from '../cards/officialArt';
 import { dp, totalUnopened } from '../../collection';
 import { getProfile, tournamentSummary, ordinal } from './store';
 // Events agent: Events tile, Profile chip and event resume.
@@ -241,18 +240,6 @@ function thisWeekCard(): Child {
   );
 }
 
-/** Fill an element with a card's official artwork as a background (fails quietly). */
-export function artInto(el: HTMLElement, cardName: string) {
-  void getOfficialImage(cardName).then((img) => {
-    if (!img) return;
-    const pre = new Image();
-    pre.onload = () => {
-      el.style.backgroundImage = `url("${img.art}")`;
-      el.classList.add('has-art');
-    };
-    pre.src = img.art;
-  });
-}
 
 /** Always-on Home row at the bottom: the official March 2010 Forbidden & Limited list (How to Play → Banlist). */
 function banlistCard(): HTMLElement {

@@ -62,7 +62,7 @@ async function phone(browser, name, deck, opts = {}) {
     ({ name, deck }) => {
       if (localStorage.getItem('e2e.init')) return;
       localStorage.setItem('e2e.init', '1');
-      localStorage.setItem('edison.settings.v1', JSON.stringify({ ...(name ? { playerName: name } : {}), animationSpeed: 0, sound: false, music: false, haptics: false, confirmEndTurn: false, officialImages: false }));
+      localStorage.setItem('edison.settings.v1', JSON.stringify({ ...(name ? { playerName: name } : {}), animationSpeed: 0, sound: false, music: false, haptics: false, confirmEndTurn: false }));
       localStorage.setItem('edison.settings.musicOn.v1', 'true');
       localStorage.setItem('edison.settings.artOn.v1', 'true');
       localStorage.setItem('edison.settings.firstDraw.v1', 'true');

@@ -3,7 +3,6 @@
 // listens with onSettingsChange (sound, volume, animation speed, card images, duel log, swipe up to play), music.ts follows
 // music and volume, and response prompts, haptics and end-of-turn confirmation are read when they are used.
 // Settings are local to this device: changing them never touches an online game.
-import { resumeOfficialArt } from '../cards/officialArt';
 import { haptic } from '../haptics';
 import { getSettings, updateSettings } from '../settings';
 import { iosGroup, iosRow } from './components';
@@ -47,16 +46,6 @@ export const confirmEndTurnRow = () => iosRow('Confirm end of turn', 'Ask when y
 export const swipeToPlayRow = () =>
   iosRow('Swipe up to play', 'Drag a card from your hand up onto the field to play it.', toggle(getSettings().swipeToPlay, (v) => set({ swipeToPlay: v }), 'Swipe up to play'));
 export const showLogRow = () => iosRow('Show duel log', null, toggle(getSettings().showLog, (v) => set({ showLog: v }), 'Show duel log'));
-
-export const OFFICIAL_IMAGES_FOOT = 'Loads card artwork from the YGOPRODeck database when online. Card art is © its owners; generated art is used when it is unavailable.';
-export const officialImagesRow = () => iosRow('Official card images', null, toggle(
-    getSettings().officialImages,
-    (v) => {
-      if (v) resumeOfficialArt();
-      set({ officialImages: v });
-    },
-    'Load official card images',
-  ));
 
 export const soundRow = () => iosRow('Sound effects', null, toggle(getSettings().sound, (v) => set({ sound: v }), 'Sound effects'));
 export const musicRow = () => iosRow('Music', null, toggle(getSettings().music, (v) => set({ music: v }), 'Music'));
@@ -102,7 +91,6 @@ export function openDuelSettings(opts: { spectator?: boolean } = {}) {
     { class: 'duel-settings', 'data-test': 'duel-settings' },
     iosGroup('Duel', [animationSpeedRow(), ...(opts.spectator ? [] : [responsePromptsRow(), confirmEndTurnRow(), swipeToPlayRow()]), showLogRow()]),
     iosGroup('Audio', [soundRow(), musicRow(), volumeRow(), hapticsRow()]),
-    iosGroup('Display', [officialImagesRow()], OFFICIAL_IMAGES_FOOT),
     h('p', { class: 'duel-settings-note' }, 'Changes apply right away and are saved on this device. Nothing here is sent to your opponent.'),
   );
   modal('Settings', body, [{ label: 'Done', variant: 'primary' }], { cls: 'duel-settings-modal', onClose: () => (sheetOpen = false) });

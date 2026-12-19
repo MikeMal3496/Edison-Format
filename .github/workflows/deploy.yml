@@ -28,6 +28,18 @@ jobs:
       - run: npm run typecheck
       - name: Rules tests and AI-vs-AI smoke test
         run: npm test
+      # Card pictures (scripts/card-images.ts): every card in src/cards/images.generated.ts as small WebP files in
+      # public/cards, served by the site itself. Kept between runs; only new cards are downloaded.
+      - uses: actions/cache@v4
+        with:
+          path: public/cards
+          key: card-images-v1-${{ hashFiles('src/cards/images.generated.ts') }}
+          restore-keys: card-images-v1-
+      - name: Card pictures
+        timeout-minutes: 20
+        run: |
+          command -v convert >/dev/null || (sudo apt-get update -qq && sudo apt-get install -y -qq imagemagick)
+          npx tsx scripts/card-images.ts --download
       - run: npx vite build
       # The Lab: the same code with the experimental look, published at <site>/lab/ (vite.config.ts labBuild).
       - run: npx vite build --mode lab

@@ -42,7 +42,7 @@ import { applyPlaymat } from './ext';
 import { avatar } from './locals';
 import { frame, go, lockNav, scrollToTop, type Screen } from './nav';
 import { allDeckInfos, toDeckList, type DeckInfo } from './store';
-import { artInto } from './title';
+import { artInto } from './components';
 import { ensureName, nameChip, playerName } from './playerName';
 
 declare const __BUILD_ID__: string;

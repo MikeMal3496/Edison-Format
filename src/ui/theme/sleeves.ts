@@ -1,8 +1,8 @@
 // Card sleeves, as players actually sleeved their decks in 2010: solid matte colours, gloss colours, foil, and art
 // sleeves (a card's official artwork on the back, with a gloss finish). Nothing is drawn: the plain sleeves are a
-// colour with plastic grain and sheen, and art sleeves use the card's official artwork (YGOPRODeck, the same source
-// as the card images; see ../cards/officialArt.ts). Without the artwork an art sleeve shows as a plain dark sleeve.
-import { cachedOfficialImage, getOfficialImage, officialArtEnabled } from '../cards/officialArt';
+// colour with plastic grain and sheen, and art sleeves use the card's official artwork (the same source as the
+// card images; see ../cards/images.ts). Without the artwork an art sleeve shows as a plain dark sleeve.
+import { cardImageUrl } from '../cards/images';
 import { customSrc } from './customImages';
 import { svgUri } from './util';
 
@@ -104,7 +104,7 @@ const LEGACY: Record<string, string> = {
 };
 
 function cssOf(d: Def): string {
-  const url = d.art && officialArtEnabled() ? cachedOfficialImage(d.art)?.art : undefined;
+  const url = cardImageUrl(d.art, 'a');
   const layers = [`${d.finish} center / 100% 100% no-repeat`];
   if (url) layers.push(`url("${url}") center / cover no-repeat`);
   layers.push(d.body ?? `radial-gradient(ellipse at 32% 22%, #2c2d33 0%, ${d.color} 60%, #050507 100%)`);
@@ -148,13 +148,9 @@ export function sleeveById(id: string): Sleeve {
   return SLEEVES[0];
 }
 
-/** Paint a card back onto `el` (sets its background). Art sleeves repaint once their artwork is looked up. */
+/** Paint a card back onto `el` (sets its background). */
 export function applySleeve(el: HTMLElement, id: string) {
   const s = sleeveById(id);
   el.style.background = s.css;
   el.dataset.sleeve = s.id;
-  if (s.art && officialArtEnabled() && cachedOfficialImage(s.art) === undefined)
-    void getOfficialImage(s.art).then((img) => {
-      if (img && el.dataset.sleeve === s.id) el.style.background = s.css;
-    });
 }

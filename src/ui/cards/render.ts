@@ -6,44 +6,24 @@ import type { Game } from '../../engine/game';
 import { getSettings } from '../settings';
 import { applySleeve } from '../theme/sleeves';
 import { esc } from '../theme/util';
-import { cardArtSVG, cardArtSrc } from './art';
-import { attachOfficialArt, attachOfficialCard, cachedOfficialImage, getOfficialImage, officialArtEnabled } from './officialArt';
+import { setCardImage, type ImageKind } from './images';
 import { LEVEL_STAR_SVG, attributeIconSVG, spellTypeIcon } from './icons';
 
-export { cardArtSVG, cardArtSrc };
-
 /**
- * Point a small artwork thumbnail at the card's official cropped art: straight away when the
- * lookup is cached, otherwise once it arrives. The drawn art shows meanwhile and stays as the
- * fallback when official images are off or cannot load.
+ * Point a small artwork thumbnail at the card's artwork. A card without a picture (or one that can't load)
+ * gets the `no-art` class, which the stylesheets show as a plain tile.
  */
 export function setArtThumb(img: HTMLImageElement, data: CardData) {
-  const fallback = cardArtSrc(data);
-  img.decoding = 'async';
-  img.draggable = false;
   if (!img.alt) img.alt = '';
-  img.onerror = () => {
-    img.onerror = null;
-    img.src = fallback;
-  };
-  const official = officialArtEnabled() && !data.isToken;
-  const hit = official ? cachedOfficialImage(data.name) : null;
-  if (hit) {
-    img.src = hit.art;
-    return img;
+  img.classList.remove('no-art');
+  if (!setCardImage(img, data.name, 'a', () => img.classList.add('no-art'))) {
+    img.removeAttribute('src');
+    img.classList.add('no-art');
   }
-  img.src = fallback;
-  if (official && hit === undefined)
-    void getOfficialImage(data.name).then((o) => {
-      if (!o) return;
-      const pre = new Image();
-      pre.onload = () => (img.src = o.art);
-      pre.src = o.art;
-    });
   return img;
 }
 
-/** A new <img> thumbnail of a card's artwork (official crop when available). */
+/** A new <img> thumbnail of a card's artwork. */
 export function artThumb(data: CardData, cls = ''): HTMLImageElement {
   const img = new Image();
   if (cls) img.className = cls;
@@ -182,14 +162,33 @@ export function renderCard(data: CardData, opts: RenderCardOptions = {}): HTMLEl
   el.dataset.frame = frame;
   el.dataset.cardId = data.id;
   el.dataset.cardName = data.name;
-  el.innerHTML = cardFaceHTML(data, opts);
-  // Real card scans replace the drawn face when available (tokens have no scan).
-  if (!data.isToken) attachOfficialCard(el, data.name);
-  else {
-    const art = el.querySelector('.yc-art') as HTMLElement | null;
-    if (art) attachOfficialArt(art, data.name);
-  }
+  // The real card scan is the face. A card without a picture, or whose picture can't load (offline and never
+  // seen), gets the plain printed face instead.
+  const img = new Image();
+  img.className = 'official-card';
+  img.alt = data.name;
+  if (opts.lazy) img.loading = 'lazy';
+  const kind: ImageKind = size === 'lg' || size === 'xl' ? 'l' : 's';
+  // (badges the caller added since, such as chain numbers, stay)
+  const plainFace = () => {
+    el.classList.remove('yc--official');
+    img.remove();
+    el.querySelector(':scope > .yc-limit')?.remove();
+    el.insertAdjacentHTML('afterbegin', cardFaceHTML(data, opts));
+  };
+  if (setCardImage(img, data.name, kind, plainFace)) {
+    el.classList.add('yc--official');
+    el.appendChild(img);
+    const limit = limitHTML(data, opts);
+    if (limit) el.insertAdjacentHTML('beforeend', limit);
+  } else plainFace();
   return el;
+}
+
+function limitHTML(data: CardData, opts: RenderCardOptions) {
+  return opts.showLimit && data.limit !== undefined && data.limit < 3
+    ? `<div class="yc-limit yc-limit--${data.limit}" title="${['Forbidden', 'Limited', 'Semi-Limited'][data.limit]}">${data.limit === 0 ? '✕' : data.limit}</div>`
+    : '';
 }
 
 export function cardFaceHTML(data: CardData, opts: RenderCardOptions = {}): string {
@@ -216,15 +215,12 @@ export function cardFaceHTML(data: CardData, opts: RenderCardOptions = {}): stri
   }
   const typeRow = isMon ? `<div class="yc-type">[${esc(typeLine(data)).replace(/ \/ /g, '/')}]</div>` : '';
   const flavor = frame === 'normal' ? ' flavor' : '';
-  const limit =
-    opts.showLimit && data.limit !== undefined && data.limit < 3
-      ? `<div class="yc-limit yc-limit--${data.limit}" title="${['Forbidden', 'Limited', 'Semi-Limited'][data.limit]}">${data.limit === 0 ? '✕' : data.limit}</div>`
-      : '';
+  const limit = limitHTML(data, opts);
   return `<div class="yc-in">
   <div class="yc-frame"></div>
   <div class="yc-name${foil ? ' yc-name--foil' : ''}"><span class="yc-name-text" style="--nfs:${nameFontSize(data.name)}cqw">${esc(data.name)}</span><span class="yc-attr">${attributeIconSVG(attr as any)}</span></div>
   ${row}
-  <div class="yc-art"><img src="${cardArtSrc(data)}" alt="" draggable="false" decoding="async"${opts.lazy ? ' loading="lazy"' : ''}></div>
+  <div class="yc-art"></div>
   <div class="yc-box${isMon ? '' : ' yc-box--st'}">${typeRow}<div class="yc-desc${descCls}${flavor}">${text}</div>${stats}${isMon ? '' : `<div class="yc-mini">${esc(typeLine(data))}</div>`}</div>
   ${foil ? '<div class="yc-foil"></div>' : ''}
 </div>${limit}`;

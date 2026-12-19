@@ -1,10 +1,10 @@
 // Playmats, modelled on what people actually duelled on in 2010: plain neoprene, the paper starter-deck mat,
 // felt and a kitchen table, and card-art mats (the official card artwork printed on neoprene, the way prize mats
 // and most players' own mats looked). Nothing here is drawn: surfaces are material textures, and every picture is
-// the card's official artwork (YGOPRODeck, the same source as the card images; see ../cards/officialArt.ts).
+// the card's official artwork (the same source as the card images; see ../cards/images.ts).
 // When the artwork can't load (offline before it was ever cached, or official images turned off) an art mat
 // shows as plain neoprene in its base colour, with its event print and stitched edge.
-import { cachedOfficialImage, getOfficialImage, officialArtEnabled } from '../cards/officialArt';
+import { cardImageUrl } from '../cards/images';
 import { customSrc } from './customImages';
 import { svgUri } from './util';
 
@@ -489,8 +489,7 @@ const LEGACY: Record<string, string> = {
 
 /** The artwork's URL, once looked up (undefined while unknown or when official images are off). */
 function artUrl(card: string | undefined): string | undefined {
-  if (!card || !officialArtEnabled()) return undefined;
-  return cachedOfficialImage(card)?.art;
+  return cardImageUrl(card, 'a');
 }
 
 function cssOf(d: Def): string {
@@ -550,16 +549,6 @@ export function playmatById(id: string): Playmat {
   return PLAYMATS[0];
 }
 
-/** Once an art mat's artwork is looked up, paint it again (if the element still shows that mat). */
-function whenArtKnown(el: HTMLElement, id: string, m: Playmat, paint: () => void) {
-  if (!officialArtEnabled()) return;
-  const pending = [m.art].filter((c): c is string => !!c && cachedOfficialImage(c) === undefined);
-  if (!pending.length) return;
-  void Promise.all(pending.map((c) => getOfficialImage(c))).then((imgs) => {
-    if (imgs.some(Boolean) && el.dataset.playmat === m.id && el.dataset.playmatReq === id) paint();
-  });
-}
-
 function setVars(el: HTMLElement, id: string, m: Playmat) {
   el.style.setProperty('--mat-accent', m.accent);
   el.style.setProperty('--zone-line', m.zoneLine);
@@ -576,10 +565,6 @@ export function applyPlaymat(el: HTMLElement, id: string) {
   const m = playmatById(id);
   el.style.background = m.css;
   setVars(el, id, m);
-  // repaint only where the picture is still shown (the duel screen clears it and uses the zone colours only)
-  whenArtKnown(el, id, m, () => {
-    if (el.style.backgroundImage) applyPlaymat(el, id);
-  });
 }
 
 /** Set a mat's zone colours on an element and expose its picture as --mat-bg (for one player's half). */
@@ -587,7 +572,6 @@ export function applyMatVars(el: HTMLElement, id: string) {
   const m = playmatById(id);
   el.style.setProperty('--mat-bg', m.css);
   setVars(el, id, m);
-  whenArtKnown(el, id, m, () => applyMatVars(el, id));
 }
 
 /** The opponent brings their own mat: a stable pick per opponent name, never the same as yours. */

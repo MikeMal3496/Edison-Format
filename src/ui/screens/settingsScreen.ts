@@ -1,6 +1,5 @@
 // Settings (the gear on the Play tab): your sleeves, mat and the rules, then iOS-style grouped settings.
 import type { Difficulty } from '../../ai/ai';
-import { clearOfficialArtCache } from '../cards/officialArt';
 import { DEFAULT_SETTINGS, getSettings, updateSettings, type Settings } from '../settings';
 import { backupFileName, createBackup, describeBackup, parseBackup, restoreBackup } from '../backup';
 import { BUILD } from '../diag';
@@ -19,7 +18,7 @@ import { onlineSettingsGroup } from './friend';
 import { openReportSheet } from './report';
 import { openRulesNotes } from './rulesNotes';
 import { editName, playerName } from './playerName';
-import { OFFICIAL_IMAGES_FOOT, animationSpeedRow, confirmEndTurnRow, swipeToPlayRow, hapticsRow, musicRow, officialImagesRow, responsePromptsRow, showLogRow, soundRow, volumeRow } from './settingsControls';
+import { animationSpeedRow, confirmEndTurnRow, swipeToPlayRow, hapticsRow, musicRow, responsePromptsRow, showLogRow, soundRow, volumeRow } from './settingsControls';
 
 export function settingsScreen(): Screen {
   const s = getSettings();
@@ -69,11 +68,6 @@ export function settingsScreen(): Screen {
         showLogRow(),
       ],
     ),
-    iosGroup(
-      'Display',
-      [officialImagesRow()],
-      OFFICIAL_IMAGES_FOOT,
-    ),
     iosGroup('Audio', [
       soundRow(),
       hapticsRow(),
@@ -106,7 +100,6 @@ export function settingsScreen(): Screen {
           'Reset all data',
           async () => {
             if (!(await confirmDialog('Reset all data', 'This permanently deletes your decks, stats, tournaments and settings. Continue?', 'Delete everything', true))) return;
-            clearOfficialArtCache();
             resetAllData();
             toast('All data has been reset.', 'success');
             setTimeout(() => location.replace(location.pathname + '#/title'), 300);
