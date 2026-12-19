@@ -15,8 +15,9 @@ import { allDeckInfos, getProfile } from './store';
 import { loadActiveDuel } from '../duel/resume';
 import { resumeDuelCard } from './resumeCard';
 import { browserBanner } from './report';
-import { lastDeck, quickDuel } from './duelSetup';
-import { deckCard } from './deckCard';
+import { lastDeck, lastOpp, quickDuel, setOpp } from './duelSetup';
+import { openOppPicker } from './oppPicker';
+import { deckCard, deckLabel } from './deckCard';
 import './playHome.css';
 
 type IconName = Parameters<typeof icon>[0];
@@ -65,11 +66,32 @@ export function titleScreen(): Screen {
   const art = h('div', { class: 'hm-next-art', 'aria-hidden': 'true' });
   const bg = cardArtBackground(aceName);
   if (bg) art.style.backgroundImage = bg;
+  let opp = lastOpp();
+  const oppChipText = () => (opp ? `vs ${deckLabel(opp).title}` : deck ? 'vs a random meta deck' : 'Random deck vs random deck');
   const chips: [IconName, string][] = [
-    ['dice', deck ? 'vs a random meta deck' : 'Random deck vs random deck'],
+    ['dice', oppChipText()],
     ['robot', `${cap(difficulty)} AI`],
     ['cards', saved.bestOf === 3 ? 'Best of 3' : 'Single game'],
   ];
+  // the opponent's card: a mystery card for a random deck, else the chosen deck's ace. Tap it to choose.
+  const themBtn = h('button', { type: 'button', class: 'hm-vs-them', 'data-test': 'home-opp' });
+  const paintOpp = () => {
+    const card = opp ? findCard(signatureCard(opp) ?? '') : null;
+    themBtn.classList.toggle('is-chosen', !!card);
+    themBtn.setAttribute('aria-label', opp ? `Opponent: ${deckLabel(opp).title}. Change opponent` : 'Opponent: random. Choose opponent');
+    themBtn.replaceChildren(
+      card ? renderCard(card, { size: 'lg' }) : h('span', { class: 'hm-q', 'aria-hidden': 'true' }, '?'),
+      h('span', { class: 'hm-them-cta' }, icon(opp ? 'swap' : 'robot'), opp ? deckLabel(opp).title : 'Choose opponent'),
+    );
+    const chip = next.querySelector('.hm-chip--opp > span:last-child');
+    if (chip) chip.textContent = oppChipText();
+  };
+  themBtn.onclick = () =>
+    openOppPicker(opp?.key ?? null, (d) => {
+      opp = d;
+      setOpp(d?.key ?? null);
+      paintOpp();
+    });
   const next = h(
     'section',
     { class: 'hm-next', 'aria-label': 'Next duel', style: { '--deck': deck?.color ?? '#e2553a' } },
@@ -81,7 +103,7 @@ export function titleScreen(): Screen {
       h('span', { class: 'hm-eyebrow' }, 'Next duel'),
       h('h1', { class: ['hm-deck', title.length > 16 && 'hm-deck--long'] }, title),
       byline ? h('p', { class: 'hm-byline' }, byline) : null,
-      h('div', { class: 'hm-chips' }, ...chips.map(([ic, c]) => h('span', { class: 'hm-chip' }, icon(ic), c))),
+      h('div', { class: 'hm-chips' }, ...chips.map(([ic, c], i) => h('span', { class: ['hm-chip', i === 0 && 'hm-chip--opp'] }, icon(ic), h('span', null, c)))),
       h(
         'div',
         { class: 'hm-actions' },
@@ -98,13 +120,15 @@ export function titleScreen(): Screen {
     ace
       ? h(
           'div',
-          { class: 'hm-vs', 'aria-hidden': 'true' },
-          h('div', { class: 'hm-vs-me' }, renderCard(ace, { size: 'lg' }), h('span', { class: 'hm-foil' })),
-          h('span', { class: 'hm-vs-badge' }, 'VS'),
-          h('div', { class: 'hm-vs-them' }, h('span', null, '?')),
+          { class: 'hm-vs' },
+          h('div', { class: 'hm-vs-me', 'aria-hidden': 'true' }, renderCard(ace, { size: 'lg' }), h('span', { class: 'hm-foil' })),
+          h('span', { class: 'hm-vs-badge', 'aria-hidden': 'true' }, 'VS'),
+          themBtn,
         )
       : null,
   );
+
+  paintOpp();
 
   // ---- play as: the meta decks, one click into a duel with that deck
   const meta = allDeckInfos()

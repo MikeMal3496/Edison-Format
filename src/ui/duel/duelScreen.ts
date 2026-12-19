@@ -780,7 +780,7 @@ class DuelScreen implements HumanUI {
       .then((m) => {
         this.gfxLoading = false;
         if (this.gfx || !getSettings().board3d || !this.root.isConnected || !m.webglAvailable()) return;
-        this.gfx = m.createGfx3D({ backdropHost: this.center, fxHost: this.root, reduced: reducedMotion() });
+        this.gfx = m.createGfx3D({ backdropHost: this.center, mat: this.center.querySelector<HTMLElement>('.duel-mat')!, fxHost: this.root, reduced: reducedMotion() });
         fxHost.gfx = this.gfx;
         (window as unknown as { __gfx3d?: Gfx3D }).__gfx3d = this.gfx; // for the e2e screenshots
         this.root.classList.add('board-3d');

@@ -314,7 +314,7 @@
   transition: transform var(--dur-slow) var(--ease-spring);
 }
 .hm-next:hover .hm-vs-them { transform: rotate(4deg) translateY(-6px); }
-.hm-vs-them span {
+.hm-vs-them .hm-q {
   width: 64px;
   height: 64px;
   display: grid;
@@ -583,3 +583,31 @@
   .tabbar .tab.on { background: rgba(255, 255, 255, 0.08); }
   .hm { padding-bottom: 40px; }
 }
+
+/* the opponent's card is a button: tap to choose the deck the AI plays */
+.hm-vs-them { cursor: pointer; padding: 0; font: inherit; color: inherit; transition: transform var(--dur-slow) var(--ease-spring), border-color var(--dur-base), box-shadow var(--dur-base); }
+.hm-vs-them:hover { border-color: rgba(255, 255, 255, 0.35); }
+.hm-vs-them:focus-visible { outline: 2px solid #fff; outline-offset: 4px; }
+.hm-vs-them.is-chosen { background: none; border-color: transparent; box-shadow: 0 24px 36px rgba(0, 0, 0, 0.6); }
+.hm-vs-them.is-chosen .yc { --yc-w: 100%; width: 100%; }
+.hm-them-cta {
+  position: absolute;
+  left: 50%;
+  bottom: -14px;
+  z-index: 2;
+  transform: translateX(-50%) rotate(-6deg);
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  max-width: 92%;
+  padding: 7px 12px;
+  border-radius: 999px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font: 700 12.5px var(--font);
+  color: #0e0f11;
+  background: #f4f1ea;
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.5);
+}
+.hm-them-cta .icon { width: 14px; height: 14px; flex: none; }

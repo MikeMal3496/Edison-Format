@@ -248,6 +248,17 @@ export function lastDeck(): DeckInfo | null {
   return deckFromKey(saved.myDeck ?? null);
 }
 
+/** The opponent deck you chose (null: a random meta deck each duel). */
+export function lastOpp(): DeckInfo | null {
+  const saved = loadJSON<Partial<DuelSetupState>>(SETUP_KEY, {});
+  return deckFromKey(saved.oppDeck ?? null);
+}
+
+/** Choose the opponent's deck (null: random), kept for Home and the setup screen. */
+export function setOpp(key: string | null) {
+  saveJSON(SETUP_KEY, { ...loadJSON<Partial<DuelSetupState>>(SETUP_KEY, {}), oppDeck: key });
+}
+
 /**
  * Home's Duel button: straight into a duel with your last deck against a random deck and a new opponent, at your
  * last difficulty and format. With no deck chosen yet you get a random meta deck too.
@@ -259,10 +270,12 @@ export async function quickDuel(deckKey?: string) {
   const mine = deckFromKey(deckKey ?? saved.myDeck ?? null) ?? randomPremade();
   if (!mine) return go('duel');
   if (!(await confirmDeckProblems(mine))) return;
-  const opp = randomPremade(mine.ref.kind === 'premade' ? mine.ref.id : undefined);
+  // the opponent you picked on Home, else a random meta deck
+  const chosen = deckFromKey(saved.oppDeck ?? null);
+  const opp = chosen ?? randomPremade(mine.ref.kind === 'premade' ? mine.ref.id : undefined);
   if (!opp) return go('duel');
   const persona = newPersona(saved.persona?.difficulty ?? getSettings().defaultDifficulty);
-  await playVsAI(mine, opp, persona, saved.bestOf === 3 ? 3 : 1, true);
+  await playVsAI(mine, opp, persona, saved.bestOf === 3 ? 3 : 1, !chosen);
 }
 
 export async function playVsAI(mine: DeckInfo, opp: DeckInfo, persona: PersonaState, bestOf: 1 | 3, randomOpp = false) {

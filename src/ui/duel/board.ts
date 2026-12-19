@@ -352,6 +352,8 @@ export class BoardView {
     el.classList.toggle('is-def', place === 'mzone' && c.pos === 'def');
     el.classList.toggle('is-set', (place === 'mzone' || place === 'szone' || place === 'fzone') && !c.faceUp);
     el.classList.toggle('is-opp', c.controller !== this.cfg.me);
+    // boss monsters get a holo sheen on the 3D board
+    el.classList.toggle('is-holo', shown && (c.isExtra || (c.data.level ?? 0) >= 7));
     el.classList.toggle('is-peek', peek);
     let negated = false;
     if (c.onField && c.faceUp) {

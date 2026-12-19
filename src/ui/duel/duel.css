@@ -3011,16 +3011,37 @@
   z-index: 45; /* over the board and the DOM effects, under dialogs (60) */
   pointer-events: none;
 }
-.board-3d .duel-center { perspective: 1500px; perspective-origin: 50% 10%; }
-.board-3d .duel-mat {
-  z-index: 1;
-  transform: rotateX(14deg) translateZ(0);
-  transform-origin: 50% 100%;
-  box-shadow:
-    inset 0 0 0 1px rgba(255, 255, 255, 0.07),
-    0 40px 80px -20px rgba(0, 0, 0, 0.9),
-    0 0 120px -30px color-mix(in srgb, var(--mat-accent, #ffb36b) 40%, transparent);
+/* the WebGL table shows through: the mat element is only the cards' and mats' layer now (table3d.ts tilts it) */
+.board-3d .duel-mat,
+.board-3d .duel-mat.mats-split { inset: 30px 46px 6px; z-index: 1; background: transparent; box-shadow: none; will-change: transform; }
+.board-3d .duel-mat::after { display: none; }
+.board-3d .mats-split .side::before { box-shadow: 0 1px 0 rgba(255, 255, 255, 0.06) inset, 0 18px 40px rgba(0, 0, 0, 0.75), 0 2px 0 rgba(0, 0, 0, 0.6); }
+/* card stock has thickness: stacked edges under each card on the table, and a deeper shadow */
+.board-3d .dc:not([data-place='hand']) .yc {
+  box-shadow: 0 1px 0 #b9b2a4, 0 2px 0 #8d877b, 0 3px 0 #5d584f, 0 12px 18px -4px rgba(0, 0, 0, 0.85);
+}
+/* holo foil on boss monsters (Synchro and Fusion monsters, Level 7 and up): a rainbow sheen that drifts */
+.board-3d .dc.is-holo .yc { position: relative; overflow: hidden; }
+.board-3d .dc.is-holo .yc::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  border-radius: inherit;
+  pointer-events: none;
+  background:
+    linear-gradient(115deg, transparent 22%, rgba(255, 60, 200, 0.5) 36%, rgba(60, 255, 230, 0.5) 50%, rgba(255, 240, 80, 0.45) 62%, transparent 76%),
+    repeating-linear-gradient(55deg, rgba(255, 255, 255, 0.07) 0 2px, transparent 2px 7px);
+  background-size: 300% 300%, 100% 100%;
+  mix-blend-mode: color-dodge;
+  opacity: 0.5;
+  animation: holoSweep 5s ease-in-out infinite;
+}
+.board-3d .dc.is-holo:hover .yc::after { opacity: 0.8; animation-duration: 2.2s; }
+@keyframes holoSweep {
+  0%, 100% { background-position: 0% 0%, 0 0; }
+  50% { background-position: 100% 100%, 0 0; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .board-3d .duel-mat { transform: none; }
+  .board-3d .dc.is-holo .yc::after { animation: none; }
 }

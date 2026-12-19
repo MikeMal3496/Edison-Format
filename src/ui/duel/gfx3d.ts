@@ -6,6 +6,7 @@
 //    pillars, attack trails and shattering cards, all on the GPU
 // The DOM board itself gets a gentle CSS perspective tilt (duel.css, .board-3d).
 import * as THREE from 'three';
+import { createTable } from './table3d';
 
 export interface Gfx3D {
   summon(el: Element | null | undefined, kind: 'normal' | 'special' | 'tribute' | 'synchro'): void;
@@ -106,72 +107,13 @@ interface Timed {
   tick(k: number): void;
 }
 
-// ------------------------------------------------------------------ backdrop shader
-
-const FLOOR_FRAG = /* glsl */ `
-varying vec2 vUv;
-uniform float uTime;
-uniform vec3 uMe;
-uniform vec3 uOpp;
-uniform float uLean;
-float grid(vec2 p) {
-  vec2 g = abs(fract(p) - 0.5);
-  return smoothstep(0.48, 0.5, max(g.x, g.y));
-}
-void main() {
-  vec2 p = vUv - 0.5;
-  float vig = 1.0 - smoothstep(0.2, 0.75, length(p * vec2(1.0, 1.3)));
-  vec3 base = vec3(0.035, 0.04, 0.055);
-  // light pools for each side; the side whose turn it is glows brighter
-  float me = exp(-pow(length(p - vec2(0.0, -0.22)) * 3.2, 2.0)) * (0.55 + 0.45 * uLean);
-  float op = exp(-pow(length(p - vec2(0.0, 0.22)) * 3.2, 2.0)) * (0.55 + 0.45 * (1.0 - uLean));
-  vec3 col = base + uMe * me * 0.22 + uOpp * op * 0.16;
-  // faint table grid with a slow sweep of light across it
-  float sweep = smoothstep(0.08, 0.0, abs(fract(vUv.y * 0.5 - uTime * 0.04) - 0.5) - 0.38);
-  col += vec3(0.9, 0.75, 0.5) * grid(p * 26.0) * (0.035 + 0.06 * sweep) * vig;
-  gl_FragColor = vec4(col * (0.35 + 0.65 * vig), 1.0);
-}`;
-
-export function createGfx3D(opts: { backdropHost: HTMLElement; fxHost: HTMLElement; reduced: boolean }): Gfx3D {
+export function createGfx3D(opts: { backdropHost: HTMLElement; mat: HTMLElement; fxHost: HTMLElement; reduced: boolean }): Gfx3D {
   const dpr = Math.min(window.devicePixelRatio || 1, 1.75);
   let disposed = false;
   let raf = 0;
 
-  // ---------------- backdrop
-  const back = new THREE.WebGLRenderer({ antialias: false, alpha: false, powerPreference: 'high-performance' });
-  back.setPixelRatio(Math.min(dpr, 1.25));
-  back.domElement.className = 'gfx3d-back';
-  opts.backdropHost.prepend(back.domElement);
-  const bScene = new THREE.Scene();
-  const bCam = new THREE.PerspectiveCamera(42, 1, 0.1, 100);
-  bCam.position.set(0, -7.2, 9.5);
-  bCam.lookAt(0, 0.4, 0);
-  const floorU = {
-    uTime: { value: 0 },
-    uMe: { value: COLORS.me.clone() },
-    uOpp: { value: COLORS.opp.clone() },
-    uLean: { value: 1 },
-  };
-  const floor = new THREE.Mesh(
-    new THREE.PlaneGeometry(30, 22),
-    new THREE.ShaderMaterial({ vertexShader: UV_VERT, fragmentShader: FLOOR_FRAG, uniforms: floorU }),
-  );
-  bScene.add(floor);
-  // embers drifting up from the table
-  const EMB = opts.reduced ? 0 : 160;
-  const embPos = new Float32Array(EMB * 3);
-  const embSeed = new Float32Array(EMB);
-  for (let i = 0; i < EMB; i++) {
-    embPos[i * 3] = (Math.random() - 0.5) * 16;
-    embPos[i * 3 + 1] = (Math.random() - 0.5) * 10;
-    embPos[i * 3 + 2] = Math.random() * 4;
-    embSeed[i] = Math.random();
-  }
-  const embGeo = new THREE.BufferGeometry();
-  embGeo.setAttribute('position', new THREE.BufferAttribute(embPos, 3));
-  const embMat = new THREE.PointsMaterial({ color: 0xffb56b, size: 0.06, transparent: true, opacity: 0.55, blending: THREE.AdditiveBlending, depthWrite: false });
-  const embers = new THREE.Points(embGeo, embMat);
-  bScene.add(embers);
+  // ---------------- the 3D table under the board
+  const table = createTable(opts.backdropHost, opts.mat, { reduced: opts.reduced, dpr });
 
   // ---------------- effects layer (pixel space, y down)
   const fx = new THREE.WebGLRenderer({ antialias: true, alpha: true, premultipliedAlpha: false });
@@ -310,13 +252,9 @@ export function createGfx3D(opts: { backdropHost: HTMLElement; fxHost: HTMLEleme
   }
 
   const now = () => performance.now() / 1000;
-  let lean = 1;
-  let leanTarget = 1;
   let lastT = now();
   let w = 0;
   let h = 0;
-  let bw = 0;
-  let bh = 0;
 
   function resize() {
     const W = window.innerWidth;
@@ -329,19 +267,8 @@ export function createGfx3D(opts: { backdropHost: HTMLElement; fxHost: HTMLEleme
       cam.bottom = h;
       cam.updateProjectionMatrix();
     }
-    const host = opts.backdropHost;
-    const BW = host.clientWidth;
-    const BH = host.clientHeight;
-    if (BW && BH && (BW !== bw || BH !== bh)) {
-      bw = BW;
-      bh = BH;
-      back.setSize(bw, bh, false);
-      bCam.aspect = bw / bh;
-      bCam.updateProjectionMatrix();
-    }
   }
 
-  let backFrame = 0;
   function frame() {
     if (disposed) return;
     raf = requestAnimationFrame(frame);
@@ -350,21 +277,7 @@ export function createGfx3D(opts: { backdropHost: HTMLElement; fxHost: HTMLEleme
     const dt = Math.min(0.05, t - lastT);
     lastT = t;
     resize();
-    // backdrop: 30 fps is plenty for a slow scene
-    if ((backFrame++ & 1) === 0) {
-      floorU.uTime.value = t;
-      lean += (leanTarget - lean) * Math.min(1, dt * 3);
-      floorU.uLean.value = lean;
-      if (EMB) {
-        for (let i = 0; i < EMB; i++) {
-          embPos[i * 3 + 2] += dt * 2 * (0.3 + embSeed[i] * 0.5);
-          embPos[i * 3] += Math.sin(t * 0.6 + embSeed[i] * 9) * dt * 0.15;
-          if (embPos[i * 3 + 2] > 4.5) embPos[i * 3 + 2] = 0;
-        }
-        embGeo.attributes.position.needsUpdate = true;
-      }
-      back.render(bScene, bCam);
-    }
+    table.frame(t, dt);
     // effects: skip the draw entirely when nothing is alive
     let any = false;
     if (alive) {
@@ -421,6 +334,7 @@ export function createGfx3D(opts: { backdropHost: HTMLElement; fxHost: HTMLEleme
         ring(x, y, big * 1.1, COLORS.synchro, 0.7);
         window.setTimeout(() => ring(x, y, big * 1.6, WHITE, 0.8), 120);
         window.setTimeout(() => ring(x, y, big * 2.2, COLORS.synchro, 0.9), 240);
+        table.punch(1);
         burst(x, y, 220, COLORS.synchro, 1000, 16);
         glow(x, y, COLORS.synchro, big * 3.2, 1.4);
         flash(COLORS.synchro, 0.22, 0.5);
@@ -430,7 +344,10 @@ export function createGfx3D(opts: { backdropHost: HTMLElement; fxHost: HTMLEleme
       ring(x, y, big * (kind === 'tribute' ? 1.6 : 1.1), c, 0.6);
       burst(x, y, kind === 'tribute' ? 160 : 90, c, kind === 'tribute' ? 850 : 560, 14);
       glow(x, y, c, big * (kind === 'tribute' ? 2.8 : 2), 2);
-      if (kind === 'tribute') flash(GOLD, 0.12);
+      if (kind === 'tribute') {
+        flash(GOLD, 0.12);
+        table.punch(0.45);
+      }
       if (kind === 'tribute') pillar(x, y, big, GOLD, 0.8);
     },
     activate(el, kind) {
@@ -487,9 +404,10 @@ export function createGfx3D(opts: { backdropHost: HTMLElement; fxHost: HTMLEleme
       burst(x, y, big ? 160 : 70, COLORS.dmg, big ? 950 : 520, 14);
       glow(x, y, COLORS.dmg, big ? 380 : 220, 1.8);
       if (big) flash(COLORS.dmg, amount >= 4000 ? 0.3 : 0.2, 0.5);
+      if (amount >= 3000) table.punch(amount >= 4000 ? 0.9 : 0.5);
     },
     turn(mine) {
-      leanTarget = mine ? 1 : 0;
+      table.turn(mine);
     },
     dispose() {
       disposed = true;
@@ -498,15 +416,10 @@ export function createGfx3D(opts: { backdropHost: HTMLElement; fxHost: HTMLEleme
       timed.length = 0;
       pGeo.dispose();
       pMat.dispose();
-      embGeo.dispose();
-      embMat.dispose();
       quad.dispose();
       shardGeo.dispose();
-      floor.geometry.dispose();
-      (floor.material as THREE.Material).dispose();
-      back.dispose();
+      table.dispose();
       fx.dispose();
-      back.domElement.remove();
       fx.domElement.remove();
     },
   };
