@@ -33,6 +33,8 @@ export interface Settings {
   confirmEndTurn: boolean;
   /** Drag a card in your hand up onto the field to play it (duel/swipe.ts). */
   swipeToPlay: boolean;
+  /** 3D table and WebGL effects in duels (Three.js). */
+  board3d: boolean;
   /** Built-in music tracks the player switched off (track ids). */
   musicOff: string[];
   /** Play a friend: PeerJS signalling server ("host:port/path"); empty = the free PeerJS cloud. */
@@ -59,6 +61,7 @@ export const DEFAULT_SETTINGS: Settings = {
   showLog: true,
   confirmEndTurn: false,
   swipeToPlay: true,
+  board3d: true,
   musicOff: [],
   netServer: '',
 };

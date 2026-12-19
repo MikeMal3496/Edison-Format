@@ -206,7 +206,8 @@ export class BoardView {
 
   // ------------------------------------------------------------------ layout
   layout() {
-    const r = this.stage.getBoundingClientRect();
+    // layout size, not the on-screen box: the 3D board tilts the stage, which shrinks its client rect
+    const r = { width: this.stage.offsetWidth, height: this.stage.offsetHeight };
     if (!r.width || !r.height) return;
     const compact = r.width < 620;
     // Phones held sideways are short: tighter gap between the two fields and less of the opponent's hand showing.

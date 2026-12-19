@@ -11,6 +11,7 @@ import { type HapticKind, damageHaptic, haptic } from '../haptics';
 import { EASE, reducedMotion } from '../motion';
 import { esc } from '../theme/util';
 import type { Sfx } from './sound';
+import type { Gfx3D } from './gfx3d';
 
 export interface FxHost {
   game: Game;
@@ -30,6 +31,8 @@ export interface FxHost {
   flush(opts?: RenderOpts): void;
   /** Show a card in the preview panel (when visible to the viewer). */
   spotlight(c: CardInstance): void;
+  /** The Three.js layer, when the 3D board is on and loaded. */
+  gfx?: Gfx3D | null;
 }
 
 /** Timing trace for scripts/perf-check.cjs: only collected when the page sets `window.__fxTrace = []`. */
@@ -89,7 +92,7 @@ export class FxDirector {
   private active = 0;
   /** When the board last shook (one hit shakes it once, not once per step of the same hit). */
   private shookAt = -1e9;
-  constructor(private h: FxHost) {}
+  constructor(readonly h: FxHost) {}
 
   /** An animation step is playing. */
   get busy() {
@@ -174,6 +177,7 @@ export class FxDirector {
         h.sfx.play('turn');
         const mine = a.player === h.me;
         const label = h.spectator ? `${esc(h.names[a.player as PlayerId])}'s Turn` : mine ? 'Your Turn' : "Opponent's Turn";
+        h.gfx?.turn(mine);
         this.banner(`<small>Turn ${a.turn}</small><b>${label}</b>`, `banner--turn ${mine ? 'is-me' : 'is-opp'}`, 900);
         return this.wait(STEP.turn);
       }
@@ -224,12 +228,14 @@ export class FxDirector {
           h.sfx.play('synchro');
           this.feel('heavy', who);
           for (const u of uids) this.synchroBurst(u);
+          for (const u of uids) h.gfx?.summon(h.board.elFor(u), 'synchro');
           // a big monster lands: the table takes a small thud (the Lab's is stronger, below)
           this.shakeScreen(LAB ? 0.8 : 0.45);
           return this.wait(STEP.synchro);
         }
         h.sfx.play(method === 'tribute' ? 'tribute' : method === 'normal' ? 'summon' : 'special');
         this.feel(method === 'tribute' ? 'heavy' : 'medium', who);
+        for (const u of uids) h.gfx?.summon(h.board.elFor(u), method === 'tribute' ? 'tribute' : method === 'normal' ? 'normal' : 'special');
         for (const u of uids) {
           this.pulse(u, method === 'tribute' ? 'fx-summon fx-tribute' : 'fx-summon', 520);
           this.ring(u, method === 'tribute' ? 'ring--tribute' : 'ring--summon');
@@ -249,6 +255,7 @@ export class FxDirector {
         if (c) {
           h.spotlight(c);
           this.pulse(c.uid, 'fx-activate', 580);
+          h.gfx?.activate(h.board.elFor(c.uid), c.isSpell ? 'spell' : c.isTrap ? 'trap' : 'monster');
           this.showcase(c, a.chainIndex as number, a.player as PlayerId);
         }
         return this.wait(STEP.activate);
@@ -288,6 +295,7 @@ export class FxDirector {
         const tgt = a.target != null ? h.board.elFor(a.target) : h.panels[h.game.opp(a.player as PlayerId)].avatarEl;
         if (at && tgt) {
           this.beam(at, tgt, 'beam--attack', 520);
+          h.gfx?.attack(at, tgt);
           this.lunge(at, tgt);
           if (a.target != null) this.reticle(tgt as HTMLElement);
         }
@@ -304,6 +312,7 @@ export class FxDirector {
           const def = h.panels[h.game.opp(h.game.turnPlayer)].avatarEl;
           this.spark(def);
         }
+        h.gfx?.clash(spot ?? h.panels[h.game.opp(h.game.turnPlayer)].avatarEl);
         if (at) this.shakeEl(at);
         if (tgt) this.shakeEl(tgt);
         // a strong monster hitting the player directly: the board takes it
@@ -324,6 +333,7 @@ export class FxDirector {
           if (a.player === h.me) haptic(cost ? 'light' : damageHaptic(amt));
           else if (!cost) haptic(amt >= 2000 ? 'medium' : 'light');
         }
+        if (!cost) h.gfx?.damage(h.panels[a.player as PlayerId].avatarEl, amt);
         this.floatNumber(a.player as PlayerId, `\u2212${amt}`, cost ? 'num--cost' : 'num--dmg', big);
         if (big) this.shakeScreen(amt >= 4000 ? 1.2 : 1);
         if (LAB && !cost) this.labHit(big);
@@ -346,6 +356,7 @@ export class FxDirector {
           const e = h.board.elFor(m.uid);
           if (e && (m.from === 'mzone' || m.from === 'szone' || m.from === 'fzone')) {
             this.shatter(e);
+            h.gfx?.shatter(e.getBoundingClientRect());
             drop.add(m.uid);
             any = true;
           }

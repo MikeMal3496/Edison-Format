@@ -45,6 +45,8 @@
     "vite-plugin-singlefile": "^2.3.4"
   },
   "dependencies": {
-    "peerjs": "^1.5.5"
+    "@types/three": "^0.187.0",
+    "peerjs": "^1.5.5",
+    "three": "^0.187.0"
   }
 }

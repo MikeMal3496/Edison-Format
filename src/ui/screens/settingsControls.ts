@@ -44,6 +44,8 @@ export function responsePromptsRow() {
 }
 
 export const confirmEndTurnRow = () => iosRow('Confirm end of turn', 'Ask when you still have plays.', toggle(getSettings().confirmEndTurn, (v) => set({ confirmEndTurn: v }), 'Confirm end of turn'));
+export const board3dRow = () =>
+  iosRow('3D board', 'A tilted 3D table with lighting and particle effects. Turn off on older laptops.', toggle(getSettings().board3d, (v) => set({ board3d: v }), '3D board'));
 export const swipeToPlayRow = () =>
   iosRow('Swipe up to play', 'Drag a card from your hand up onto the field to play it.', toggle(getSettings().swipeToPlay, (v) => set({ swipeToPlay: v }), 'Swipe up to play'));
 export const showLogRow = () => iosRow('Show duel log', null, toggle(getSettings().showLog, (v) => set({ showLog: v }), 'Show duel log'));
@@ -90,7 +92,7 @@ export function openDuelSettings(opts: { spectator?: boolean } = {}) {
   const body = h(
     'div',
     { class: 'duel-settings', 'data-test': 'duel-settings' },
-    iosGroup('Duel', [animationSpeedRow(), ...(opts.spectator ? [] : [responsePromptsRow(), confirmEndTurnRow(), swipeToPlayRow()]), showLogRow()]),
+    iosGroup('Duel', [animationSpeedRow(), ...(opts.spectator ? [] : [responsePromptsRow(), confirmEndTurnRow(), swipeToPlayRow()]), board3dRow(), showLogRow()]),
     iosGroup('Audio', [soundRow(), musicRow(), volumeRow(), hapticsRow()]),
     h('p', { class: 'duel-settings-note' }, 'Changes apply right away and are saved on this device. Nothing here is sent to your opponent.'),
   );

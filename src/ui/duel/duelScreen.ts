@@ -50,6 +50,8 @@ import { genericWhyNot, whyRow, whySentence } from '../../cards/why-not';
 import { openReportSheet } from '../screens/report';
 import { openDuelSettings } from '../screens/settingsControls';
 import { fewerPrompt, smartPrompt } from './promptRules';
+import type { Gfx3D } from './gfx3d';
+import { reducedMotion } from '../motion';
 
 export async function startDuel(container: HTMLElement, opts: DuelOptions): Promise<DuelResult> {
   let o = opts;
@@ -116,6 +118,10 @@ class DuelScreen implements HumanUI {
   private surrendered = false;
   private abortListeners = new Set<(e: GameOver) => void>();
   private raf = 0;
+  /** Three.js table and effects (the 3D board setting); loaded on demand. */
+  private gfx: Gfx3D | null = null;
+  private gfxLoading = false;
+  private center!: HTMLElement;
   private actionState: ActionState | null = null;
   private attackState: AttackState | null = null;
   private attackBar: ModalHandle | null = null;
@@ -224,6 +230,7 @@ class DuelScreen implements HumanUI {
     const right = h('div', 'duel-right');
     right.append(this.buildTopBar(), this.phaseBar.el, this.chain.el, this.log.el);
     this.root.append(left, center, right, this.overlay);
+    this.center = center;
     this.setupPhoneGestures(center);
     setupHurry(this, center);
     // after an undo the previous board stays on top (.is-undo-cover) until this one is ready
@@ -255,7 +262,9 @@ class DuelScreen implements HumanUI {
       spotlight: (c) => {
         if (this.canSee(c)) this.preview.show(c.data, c);
       },
+      gfx: null,
     });
+    this.setBoard3d(s.board3d);
 
     this.fidget = new HandFidget({
       board: this.board,
@@ -327,6 +336,7 @@ class DuelScreen implements HumanUI {
       this.sfx.volume = st.volume;
       this.updateSoundBtn();
       this.applySpeedVar();
+      this.setBoard3d(st.board3d);
     });
     this.applySpeedVar();
     // Play a friend: hand the caller a way to end the game and decorate the board.
@@ -754,8 +764,37 @@ class DuelScreen implements HumanUI {
     return out;
   }
 
+  /** Turn the Three.js table on or off (lazy-loads three the first time). */
+  private setBoard3d(on: boolean) {
+    const fxHost = this.fx.h;
+    if (!on) {
+      this.root.classList.remove('board-3d');
+      this.gfx?.dispose();
+      this.gfx = null;
+      fxHost.gfx = null;
+      return;
+    }
+    if (this.gfx || this.gfxLoading) return;
+    this.gfxLoading = true;
+    void import('./gfx3d')
+      .then((m) => {
+        this.gfxLoading = false;
+        if (this.gfx || !getSettings().board3d || !this.root.isConnected || !m.webglAvailable()) return;
+        this.gfx = m.createGfx3D({ backdropHost: this.center, fxHost: this.root, reduced: reducedMotion() });
+        fxHost.gfx = this.gfx;
+        (window as unknown as { __gfx3d?: Gfx3D }).__gfx3d = this.gfx; // for the e2e screenshots
+        this.root.classList.add('board-3d');
+      })
+      .catch((e) => {
+        this.gfxLoading = false;
+        console.warn('3D board unavailable', e);
+      });
+  }
+
   private teardown(keepAsCover = false) {
     setDuelDiag(null);
+    this.gfx?.dispose();
+    this.gfx = null;
     this.unsubSettings();
     this.dialogs.dispose();
     this.fidget.dispose();

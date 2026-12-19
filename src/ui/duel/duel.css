@@ -2993,3 +2993,34 @@
 .duel-root.awaiting-action .side .dc.can-act .yc { box-shadow: 0 0 0 2px #f1dca0, 0 0 12px 2px rgba(241, 220, 160, 0.4); }
 
 
+
+/* ---------------------------------------------------------------- 3D board (Three.js, gfx3d.ts) */
+.gfx3d-back {
+  position: absolute;
+  inset: 0;
+  width: 100% !important;
+  height: 100% !important;
+  z-index: 0;
+  pointer-events: none;
+}
+.gfx3d-fx {
+  position: fixed;
+  inset: 0;
+  width: 100vw !important;
+  height: 100vh !important;
+  z-index: 45; /* over the board and the DOM effects, under dialogs (60) */
+  pointer-events: none;
+}
+.board-3d .duel-center { perspective: 1500px; perspective-origin: 50% 10%; }
+.board-3d .duel-mat {
+  z-index: 1;
+  transform: rotateX(14deg) translateZ(0);
+  transform-origin: 50% 100%;
+  box-shadow:
+    inset 0 0 0 1px rgba(255, 255, 255, 0.07),
+    0 40px 80px -20px rgba(0, 0, 0, 0.9),
+    0 0 120px -30px color-mix(in srgb, var(--mat-accent, #ffb36b) 40%, transparent);
+}
+@media (prefers-reduced-motion: reduce) {
+  .board-3d .duel-mat { transform: none; }
+}
