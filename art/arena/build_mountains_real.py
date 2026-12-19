@@ -17,6 +17,9 @@ A = argv[0]
 OUT = argv[1] if len(argv) > 1 else '/tmp/mountains_real.png'
 WIDTH = int(argv[2]) if len(argv) > 2 else 1920
 SAMPLES = int(argv[3]) if len(argv) > 3 else 64
+# 'vista' = the eye-level valley view; 'arena' = a stone dueling platform seen from above at the board's angle,
+# with the range rising behind it (the cards are meant to lie on the platform)
+MODE = argv[4] if len(argv) > 4 else 'vista'
 random.seed(2010)
 
 bpy.ops.wm.read_factory_settings(use_empty=True)
@@ -25,7 +28,7 @@ scene = bpy.context.scene
 # ------------------------------------------------------------------ terrain from the elevation model
 U = 100.0          # metres per Blender unit
 PIX = 27.6         # metres per DEM pixel (zoom 12 at 43.7 N)
-STEP = 2           # use every 2nd sample: 640 x 512 grid
+STEP = 1           # every sample: 1280 x 1024 grid
 EXAG = 1.15        # a touch of vertical exaggeration, as landscape painters do
 dem = np.load(os.path.join(A, 'dem.npy'))[::STEP, ::STEP].astype(np.float64)
 rows, cols = dem.shape
@@ -37,19 +40,31 @@ Z = (dem - base) * EXAG / U
 verts = np.stack([X.ravel(), Y.ravel(), Z.ravel()], 1)
 idx = np.arange(rows * cols).reshape(rows, cols)
 quads = np.stack([idx[:-1, :-1].ravel(), idx[:-1, 1:].ravel(), idx[1:, 1:].ravel(), idx[1:, :-1].ravel()], 1)
-me = bpy.data.meshes.new('Terrain')
-me.vertices.add(len(verts))
-me.vertices.foreach_set('co', verts.ravel().astype(np.float32))
-me.loops.add(quads.size)
-me.loops.foreach_set('vertex_index', quads.ravel().astype(np.int32))
-me.polygons.add(len(quads))
-me.polygons.foreach_set('loop_start', (np.arange(len(quads)) * 4).astype(np.int32))
-me.polygons.foreach_set('loop_total', np.full(len(quads), 4, np.int32))
-me.update()
-me.validate()
-me.shade_smooth()
-terrain = bpy.data.objects.new('Terrain', me)
-scene.collection.objects.link(terrain)
+
+
+def terrain_mesh(name, q):
+    m = bpy.data.meshes.new(name)
+    m.vertices.add(len(verts))
+    m.vertices.foreach_set('co', verts.ravel().astype(np.float32))
+    m.loops.add(q.size)
+    m.loops.foreach_set('vertex_index', q.ravel().astype(np.int32))
+    m.polygons.add(len(q))
+    m.polygons.foreach_set('loop_start', (np.arange(len(q)) * 4).astype(np.int32))
+    m.polygons.foreach_set('loop_total', np.full(len(q), 4, np.int32))
+    m.update()
+    m.validate()
+    m.shade_smooth()
+    o = bpy.data.objects.new(name, m)
+    scene.collection.objects.link(o)
+    return o
+
+
+# two objects: the mountains get adaptive micro-displacement, the valley floor (under the camera) stays plain,
+# else Cycles dices the ground right under the lens into millions of micro-polygons. The seam lies where the
+# displacement is still zero, so it doesn't crack.
+high_q = Z.ravel()[quads].max(1) > 1.2
+terrain = terrain_mesh('Mountains', quads[high_q])
+valley = terrain_mesh('Valley', quads[~high_q])
 
 
 def img(name, noncolor=False):
@@ -201,6 +216,78 @@ nt.links.new(rgh, rsep.inputs[0])
 nt.links.new(rsep.outputs[0], bsdf.inputs['Roughness'])
 nt.links.new(nn, bsdf.inputs['Normal'])
 terrain.data.materials.append(mat)
+valley.data.materials.append(mat)
+
+# true micro-displacement on the mountains (Cycles adaptive subdivision): ridged-fractal erosion relief, vertical
+# gullies and horizontal strata, on steep high ground only, so the valley floor (platform, trees) stays put
+mat.displacement_method = 'BUMP'  # the fine relief below shades as bump; the big relief is real geometry
+# real erosion geometry: subdivide the mountains once (about 14 m spacing) and displace them with a ridged fractal,
+# weighted to high ground so the foothills blend in
+sub = terrain.modifiers.new('Sub', 'SUBSURF')
+sub.subdivision_type = 'SIMPLE'
+sub.levels = sub.render_levels = 1
+vg = terrain.vertex_groups.new(name='high')
+zs = np.empty(len(terrain.data.vertices) * 3, np.float32)
+terrain.data.vertices.foreach_get('co', zs)
+zs = zs.reshape(-1, 3)[:, 2]
+wts = np.clip((zs - 1.5) / 4.0, 0, 1)
+for w_ in np.unique(np.round(wts, 2)):
+    ids = np.nonzero(np.round(wts, 2) == w_)[0].tolist()
+    if w_ > 0 and ids:
+        vg.add(ids, float(w_), 'REPLACE')
+for nm, ttype, size, strength in (('Erode', 'RIDGED_MULTIFRACTAL', 0.9, 0.16), ('Gully', 'HYBRID_MULTIFRACTAL', 0.35, 0.05)):
+    tx = bpy.data.textures.new(nm, 'MUSGRAVE')
+    tx.musgrave_type = ttype
+    tx.noise_basis = 'VORONOI_CRACKLE' if nm == 'Gully' else 'BLENDER_ORIGINAL'
+    tx.noise_scale = size
+    tx.octaves = 6
+    tx.lacunarity = 2.1
+    tx.dimension_max = 0.9
+    dm = terrain.modifiers.new(nm, 'DISPLACE')
+    dm.texture = tx
+    dm.texture_coords = 'LOCAL'
+    dm.direction = 'NORMAL'
+    dm.strength = strength
+    dm.mid_level = 0.5
+    dm.vertex_group = 'high'
+
+
+def ridged(scale_xyz, scale, detail):
+    mpg = nt.nodes.new('ShaderNodeMapping')
+    mpg.inputs['Scale'].default_value = scale_xyz
+    nt.links.new(tc.outputs['Object'], mpg.inputs['Vector'])
+    rn = nt.nodes.new('ShaderNodeTexNoise')
+    rn.noise_type = 'RIDGED_MULTIFRACTAL'
+    rn.inputs['Scale'].default_value = scale
+    rn.inputs['Detail'].default_value = detail
+    rn.inputs['Lacunarity'].default_value = 2.1
+    rn.inputs['Distortion'].default_value = 0.4
+    nt.links.new(mpg.outputs['Vector'], rn.inputs['Vector'])
+    return rn.outputs['Fac']
+
+
+erode = ridged((1, 1, 1), 1.4, 10.0)
+gully = ridged((2.6, 2.6, 0.5), 2.2, 6.0)
+strata = ridged((0.4, 0.4, 4.0), 1.0, 4.0)
+dsum = nt.nodes.new('ShaderNodeMath')
+dsum.operation = 'ADD'
+nt.links.new(erode, dsum.inputs[0])
+nt.links.new(gully, dsum.inputs[1])
+dsum2 = nt.nodes.new('ShaderNodeMath')
+dsum2.operation = 'MULTIPLY_ADD'
+dsum2.inputs[1].default_value = 0.5
+nt.links.new(strata, dsum2.inputs[0])
+nt.links.new(dsum.outputs[0], dsum2.inputs[2])
+dmask_h = band(nt, pos.outputs['Z'], 1.5, 5.0)
+dmask = nt.nodes.new('ShaderNodeMath')
+dmask.operation = 'MULTIPLY'
+nt.links.new(dsum2.outputs[0], dmask.inputs[0])
+nt.links.new(dmask_h, dmask.inputs[1])
+disp = nt.nodes.new('ShaderNodeDisplacement')
+disp.inputs['Scale'].default_value = 0.015
+disp.inputs['Midlevel'].default_value = 0.0
+nt.links.new(dmask.outputs[0], disp.inputs['Height'])
+nt.links.new(disp.outputs[0], nt.nodes['Material Output'].inputs['Displacement'])
 
 # ------------------------------------------------------------------ camera: Jackson Hole, looking west at the range
 peak_r, peak_c = np.unravel_index(dem.argmax(), dem.shape)
@@ -216,6 +303,95 @@ cam.rotation_euler = (math.radians(87), 0, math.atan2(dy, dx) - math.pi / 2 - ma
 cam.data.lens = 24
 cam.data.clip_end = 2000
 scene.camera = cam
+heading = math.atan2(dy, dx)
+fwd = np.array([math.cos(heading), math.sin(heading)])
+
+
+def ground_at(x, y):
+    i = int(np.clip(np.argmin(np.abs(xs - x)), 0, cols - 1))
+    j = int(np.clip(np.argmin(np.abs(ys - y)), 0, rows - 1))
+    return float(Z[j, i])
+
+
+def tex_mat(name, prefix, scale, sat=1.0, val=1.0):
+    m = bpy.data.materials.new(name)
+    m.use_nodes = True
+    t = m.node_tree
+    b = t.nodes['Principled BSDF']
+    tcx = t.nodes.new('ShaderNodeTexCoord')
+    c, r, nrm = pbr_set(t, prefix, tcx.outputs['Object'], scale)
+    hsx = t.nodes.new('ShaderNodeHueSaturation')
+    hsx.inputs['Saturation'].default_value = sat
+    hsx.inputs['Value'].default_value = val
+    t.links.new(c, hsx.inputs['Color'])
+    t.links.new(hsx.outputs['Color'], b.inputs['Base Color'])
+    rs = t.nodes.new('ShaderNodeSeparateColor')
+    t.links.new(r, rs.inputs[0])
+    t.links.new(rs.outputs[0], b.inputs['Roughness'])
+    t.links.new(nrm, b.inputs['Normal'])
+    return m
+
+
+if MODE == 'arena':
+    # the platform: 30 m square of flagstones on two stepped stone courses, a short walk into the valley
+    PC = np.array([cam_x, cam_y]) + fwd * 0.6
+    gz = ground_at(*PC)
+    flag = tex_mat('Flagstones', 'cobblestone_large_01', 7.0, sat=0.35, val=0.95)
+    side = tex_mat('PlinthStone', 'rock_face_03', 9.0, sat=0.3, val=0.75)
+    yaw = heading - math.pi / 2
+    for w, top, mat_ in ((0.36, gz + 0.006, side), (0.33, gz + 0.012, side), (0.30, gz + 0.016, flag)):
+        bpy.ops.mesh.primitive_cube_add(size=1, location=(PC[0], PC[1], (top + gz - 0.02) / 2), rotation=(0, 0, yaw))
+        o = bpy.context.object
+        o.scale = (w, w * 0.94, top - gz + 0.02)
+        bpy.ops.object.transform_apply(scale=True)
+        bv = o.modifiers.new('Bevel', 'BEVEL')
+        bv.width = 0.0015
+        bv.segments = 2
+        o.data.materials.append(mat_)
+    plat_top = gz + 0.016
+    # near ground: a close-up grass disc blended into the terrain, so the area around the platform is sharp
+    bpy.ops.mesh.primitive_grid_add(x_subdivisions=160, y_subdivisions=160, size=6.0, location=(PC[0], PC[1], gz + 1.0))
+    disc = bpy.context.object
+    sw = disc.modifiers.new('Drape', 'SHRINKWRAP')
+    sw.target = valley
+    sw.wrap_method = 'PROJECT'
+    sw.use_project_z = True
+    sw.use_negative_direction = True
+    sw.offset = 0.0015
+    gm2 = tex_mat('NearGrass', 'leafy_grass', 30.0, sat=1.1, val=0.9)
+    t2 = gm2.node_tree
+    b2 = t2.nodes['Principled BSDF']
+    tcd = t2.nodes.new('ShaderNodeTexCoord')
+    grad = t2.nodes.new('ShaderNodeTexGradient')
+    grad.gradient_type = 'SPHERICAL'
+    mpd = t2.nodes.new('ShaderNodeMapping')
+    mpd.inputs['Scale'].default_value = (1 / 3.0, 1 / 3.0, 1 / 3.0)
+    t2.links.new(tcd.outputs['Object'], mpd.inputs['Vector'])
+    t2.links.new(mpd.outputs['Vector'], grad.inputs['Vector'])
+    t2.links.new(grad.outputs['Fac'], b2.inputs['Alpha'])
+    # the same green grade as the valley floor
+    tint = t2.nodes.new('ShaderNodeMix')
+    tint.data_type = 'RGBA'
+    tint.blend_type = 'MULTIPLY'
+    tint.inputs['Factor'].default_value = 1.0
+    tint.inputs[7].default_value = (0.45, 0.7, 0.3, 1)
+    lk = [x for x in t2.links if x.to_socket == b2.inputs['Base Color']][0]
+    src = lk.from_socket
+    t2.links.remove(lk)
+    t2.links.new(src, tint.inputs[6])
+    t2.links.new(tint.outputs[2], b2.inputs['Base Color'])
+    gm2.blend_method = 'BLEND'
+    disc.data.materials.append(gm2)
+    # camera: behind and above the platform, pitched down, very wide, so the peaks show above its far edge
+    pitch = math.radians(24)
+    hgt = 0.12
+    back = hgt / math.tan(pitch)
+    cpos = PC - fwd * back
+    cam.location = (cpos[0], cpos[1], plat_top + hgt)
+    cam.rotation_euler = (math.pi / 2 - pitch, 0, heading - math.pi / 2)
+    cam.data.lens = 16
+    cam.data.clip_start = 0.002
+    cam_x, cam_y = cpos
 
 # ------------------------------------------------------------------ fir forest (instanced) on the gentle lower ground
 bpy.ops.import_scene.gltf(filepath=os.path.join(A, 'fir_tree_01', 'fir_tree_01.gltf'))
@@ -254,8 +430,8 @@ dist = np.hypot(X - cam_x, Y - cam_y)
 ahead = ((X - cam_x) * dx + (Y - cam_y) * dy) / math.hypot(dx, dy)
 # forest: dense on the mountains' lower slopes (the real treeline is about 3000 m), thin clumps on the valley floor
 foot = (Z > 0.9) & (Z < 12.5) & (slope < 0.85)
-ok = np.argwhere((slope < 0.35) & (dist > 2.5) & (dist < 40))
-ok = ok[(ahead[ok[:, 0], ok[:, 1]] > 1.0) & (dist[ok[:, 0], ok[:, 1]] < 200)]
+ok = np.argwhere((slope < 0.35) & (dist > (0.9 if MODE == 'arena' else 2.5)) & (dist < 40))
+ok = ok[(ahead[ok[:, 0], ok[:, 1]] > np.random.default_rng(3).uniform(0.6, 2.2, len(ok))) & (dist[ok[:, 0], ok[:, 1]] < 200)]
 placed = 0
 for k in rnd.sample(range(len(ok)), min(len(ok), 14000)):
     j, i = ok[k]
@@ -291,6 +467,30 @@ wn.links.new(wtc.outputs['Generated'], wmap.inputs['Vector'])
 wn.links.new(wmap.outputs['Vector'], env.inputs['Vector'])
 wn.links.new(env.outputs['Color'], wn.nodes['Background'].inputs['Color'])
 wn.nodes['Background'].inputs['Strength'].default_value = 0.7
+# atmosphere: a bounded box of thin scattering air over the valley (a world volume is infinite in Cycles and
+# would swallow the sky and the sun); denser low down, like real haze
+bpy.ops.mesh.primitive_cube_add(size=1, location=(cam_x, cam_y, 20))
+air = bpy.context.object
+air.scale = (900, 900, 44)
+am = bpy.data.materials.new('Air')
+am.use_nodes = True
+an = am.node_tree
+an.nodes.remove(an.nodes['Principled BSDF'])
+vol = an.nodes.new('ShaderNodeVolumePrincipled')
+vol.inputs['Color'].default_value = (0.72, 0.82, 1.0, 1)
+vol.inputs['Anisotropy'].default_value = 0.5
+atc = an.nodes.new('ShaderNodeTexCoord')
+asep = an.nodes.new('ShaderNodeSeparateXYZ')
+an.links.new(atc.outputs['Generated'], asep.inputs[0])
+afall = an.nodes.new('ShaderNodeMapRange')
+afall.inputs['From Min'].default_value = 0.0
+afall.inputs['From Max'].default_value = 0.6
+afall.inputs['To Min'].default_value = 0.0035
+afall.inputs['To Max'].default_value = 0.0006
+an.links.new(asep.outputs['Z'], afall.inputs['Value'])
+an.links.new(afall.outputs['Result'], vol.inputs['Density'])
+an.links.new(vol.outputs[0], an.nodes['Material Output'].inputs['Volume'])
+air.data.materials.append(am)
 bpy.ops.object.light_add(type='SUN', rotation=(math.radians(62), 0, math.radians(-25)))
 sun = bpy.context.object.data
 sun.energy = 4.2
@@ -302,6 +502,8 @@ scene.render.engine = 'CYCLES'
 scene.cycles.device = 'CPU'
 scene.cycles.samples = SAMPLES
 scene.cycles.use_denoising = True
+scene.cycles.volume_step_rate = 4
+scene.cycles.volume_max_steps = 256
 scene.render.resolution_x = WIDTH
 scene.render.resolution_y = int(WIDTH * 9 / 16)
 scene.view_settings.view_transform = 'AgX'
@@ -321,7 +523,7 @@ mx.blend_type = 'MIX'
 mx.inputs[2].default_value = (0.66, 0.76, 0.92, 1)
 mf = ct.nodes.new('CompositorNodeMath')
 mf.operation = 'MULTIPLY'
-mf.inputs[1].default_value = 0.1
+mf.inputs[1].default_value = 0.0
 ct.links.new(rl.outputs['Mist'], mf.inputs[0])
 ct.links.new(mf.outputs[0], mx.inputs[0])
 ct.links.new(rl.outputs['Image'], mx.inputs[1])
