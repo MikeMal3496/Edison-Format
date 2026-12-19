@@ -200,7 +200,7 @@ class DuelScreen implements HumanUI {
     setDuelDiag({ opts, seed, me: this.me, log: () => this.recorder?.log ?? [], turn: () => this.game.turn });
 
     // ---- DOM
-    this.root = h('div', `duel-root${this.spectator ? ' is-spectator' : ''}${s.showLog ? '' : ' hide-log'}${s.swipeToPlay ? ' swipe-play' : ''}`);
+    this.root = h('div', `duel-root hud${this.spectator ? ' is-spectator' : ''}${s.showLog ? '' : ' hide-log'}${s.swipeToPlay ? ' swipe-play' : ''}`);
     this.root.tabIndex = -1;
     applyPlaymat(this.root, opts.playmat);
     this.root.style.background = '';

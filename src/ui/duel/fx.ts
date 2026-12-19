@@ -5,6 +5,7 @@ import type { AnimEvent, Game } from '../../engine/game';
 import { phaseName } from '../../engine/game';
 import type { PlayerId } from '../../engine/types';
 import { renderCard } from '../cards/render';
+import { cardArtBackground } from '../cards/images';
 import type { BoardView, RenderOpts } from './board';
 import type { ChainStack, PlayerPanel } from './panels';
 import { type HapticKind, damageHaptic, haptic } from '../haptics';
@@ -229,6 +230,7 @@ export class FxDirector {
           this.feel('heavy', who);
           for (const u of uids) this.synchroBurst(u);
           for (const u of uids) h.gfx?.summon(h.board.elFor(u), 'synchro');
+          if (first) this.cutIn(first, 'Synchro Summon');
           // a big monster lands: the table takes a small thud (the Lab's is stronger, below)
           this.shakeScreen(LAB ? 0.8 : 0.45);
           return this.wait(STEP.synchro);
@@ -236,6 +238,8 @@ export class FxDirector {
         h.sfx.play(method === 'tribute' ? 'tribute' : method === 'normal' ? 'summon' : 'special');
         this.feel(method === 'tribute' ? 'heavy' : 'medium', who);
         for (const u of uids) h.gfx?.summon(h.board.elFor(u), method === 'tribute' ? 'tribute' : method === 'normal' ? 'normal' : 'special');
+        // a boss hitting the field: its art across the board for a beat
+        if (first && first.faceUp && (method === 'tribute' || (first.data.level ?? 0) >= 7)) this.cutIn(first, method === 'tribute' ? 'Tribute Summon' : 'Special Summon');
         for (const u of uids) {
           this.pulse(u, method === 'tribute' ? 'fx-summon fx-tribute' : 'fx-summon', 520);
           this.ring(u, method === 'tribute' ? 'ring--tribute' : 'ring--summon');
@@ -293,6 +297,9 @@ export class FxDirector {
         this.feel('medium', a.player as PlayerId);
         const at = h.board.elFor(a.attacker);
         const tgt = a.target != null ? h.board.elFor(a.target) : h.panels[h.game.opp(a.player as PlayerId)].avatarEl;
+        h.overlay.classList.toggle('is-opp-attack', a.player !== h.me);
+        const atkCard = h.game.card(a.attacker);
+        if (atkCard && a.target == null && h.game.getAtk(atkCard) >= 2000) this.cutIn(atkCard, 'Direct attack');
         if (at && tgt) {
           this.beam(at, tgt, 'beam--attack', 520);
           h.gfx?.attack(at, tgt);
@@ -403,6 +410,20 @@ export class FxDirector {
     void e.offsetWidth;
     e.classList.add(...classes);
     window.setTimeout(() => e.classList.remove(...classes), ms * Math.max(0.3, this.h.speed()));
+  }
+
+  /** A big moment: the card's art in a band across the board, with its name. Runs under the step's wait. */
+  private cutIn(c: CardInstance, label: string) {
+    if (this.h.speed() <= 0 || reducedMotion()) return;
+    const bg = cardArtBackground(c.name);
+    if (!bg) return;
+    const band = el('fx-cutin');
+    const art = el('fx-cutin-art');
+    art.style.backgroundImage = bg;
+    const name = el('fx-cutin-name', `<small>${esc(label)}</small>${esc(c.name)}`);
+    band.append(art, name);
+    this.h.overlay.appendChild(band);
+    this.autoRemove(band, 1000);
   }
 
   private place(node: HTMLElement, x: number, y: number) {

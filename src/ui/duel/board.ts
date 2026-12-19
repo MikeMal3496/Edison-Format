@@ -214,6 +214,9 @@ export class BoardView {
     const flat = typeof matchMedia === 'function' && matchMedia('(orientation: landscape) and (max-height: 500px)').matches;
     const mid = flat ? 0.16 : 0.42;
     const oppPeek = flat ? 0.3 : 0.55;
+    // Laptop HUD layout (duel.css .hud): your whole hand shows above the bottom edge, not just its top
+    const hud = !flat && !!this.stage.closest('.hud') && typeof matchMedia === 'function' && matchMedia('(min-width: 861px) and (min-height: 501px)').matches;
+    const handShow = hud ? 1.06 : 0.76;
     // Narrow screens are short of width, not height: the zones hug their cards (zone 1.04 card widths, a thin gap)
     // so the cards come out about 15% bigger than with the roomy desktop spacing.
     const zoneK = compact ? 1.04 : 1.16;
@@ -223,7 +226,7 @@ export class BoardView {
     // top of the table (`.mats-split .side-opp::before` in duel.css: gap * 1.4 + zh * 0.9). Both must stay inside
     // the stage, or on a short phone the mat covers the opponent's name and LP bar above the board.
     const topK = Math.max(0.82 * RATIO * oppPeek, 1.4 * gapK + 0.9 * zoneK);
-    const unitH = 4 * RATIO * 1.03 + 2 * gapK + mid + topK + 1.08 * RATIO * 0.76 + 0.2;
+    const unitH = 4 * RATIO * 1.03 + 2 * gapK + mid + topK + 1.08 * RATIO * handShow + 0.2;
     const tallPhone = r.width < 520 && r.height > r.width * 1.05;
     const handRow = (w: number) => w * RATIO * 1.02;
     const boardHOf = (w: number) => 4 * w * RATIO * 1.03 + w * 2 * gapK + w * mid;
@@ -249,7 +252,8 @@ export class BoardView {
     }
     this.handScale = handScale;
     this.stage.classList.toggle('stage--tall', tallPhone);
-    const botRes = tallPhone ? this.handScale * handRow(cw) : 1.08 * cw * RATIO * 0.76;
+    const botRes = tallPhone ? this.handScale * handRow(cw) : 1.08 * cw * RATIO * handShow;
+    this.stage.classList.toggle('stage--hud', hud);
     const free = r.height - topRes - botRes - boardH;
     s.setProperty('--board-top', `${(topRes + Math.max(0, free) * 0.45).toFixed(1)}px`);
     this.stage.classList.toggle('stage--compact', compact);
@@ -382,6 +386,7 @@ export class BoardView {
     if (c.equippedTo != null && c.onField) b += `<span class="dc-badge dc-badge--equip" title="Equipped">⚔</span>`;
     if (c.isMonster && c.onField && g.equipsOf(c).length) b += `<span class="dc-badge dc-badge--equipped" title="Has equips">+${g.equipsOf(c).length}</span>`;
     if (peek) b += `<span class="dc-peek">${esc(c.name)}</span>`;
+    if (place === 'mzone' && c.faceUp && c.isMonster && c.data.level) b += `<span class="dc-lv" title="Level ${c.data.level}">★${c.data.level}</span>`;
     if (v.badges.innerHTML !== b) v.badges.innerHTML = b;
   }
 
