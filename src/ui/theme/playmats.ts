@@ -4,7 +4,7 @@
 // the card's official artwork (the same source as the card images; see ../cards/images.ts).
 // When the artwork can't load (offline before it was ever cached, or official images turned off) an art mat
 // shows as plain neoprene in its base colour, with its event print and stitched edge.
-import { cardImageUrl } from '../cards/images';
+import { cardImageUrl, matArtUrl } from '../cards/images';
 import { customSrc } from './customImages';
 import { svgUri } from './util';
 
@@ -357,8 +357,30 @@ const LEGACY: Record<string, string> = {
 
 /** The artwork's URL, once looked up (undefined while unknown or when official images are off). */
 function artUrl(card: string | undefined): string | undefined {
-  return cardImageUrl(card, 'a');
+  return absUrl(cardImageUrl(card, 'a'));
 }
+
+/** A mat's picture goes into a CSS custom property, and a relative url() there resolves against the stylesheet that
+ *  uses it (assets/), not the page: so make it absolute against the page. */
+function absUrl(u: string | undefined): string | undefined {
+  if (!u || typeof document === 'undefined') return u;
+  try {
+    return new URL(u, document.baseURI).href;
+  } catch {
+    return u;
+  }
+}
+
+/** Cards with a sharp mat print in public/mats (made by art/mats/upscale.py): every art and prestige mat. */
+const HD_MAT_ART = new Set<string>([
+  ...ART_MAT_CARDS,
+  'Brionac, Dragon of the Ice Barrier',
+  'Goyo Guardian',
+  'Black Luster Soldier - Envoy of the Beginning',
+  'Arcanite Magician',
+  'Red Dragon Archfiend',
+  'Ancient Fairy Dragon',
+]);
 
 function cssOf(d: Def): string {
   const layers: string[] = [];
@@ -366,10 +388,13 @@ function cssOf(d: Def): string {
   layers.push(LIGHT);
   if (d.print) layers.push(printLayer(d.print, d.edge ?? d.accent));
   if (d.ornament) layers.push(d.ornament);
+  // the art mats have sharp 1600 px prints (public/mats); any other card printed on a mat uses its art crop
   const url = artUrl(d.art);
+  const hd = d.art && HD_MAT_ART.has(d.art) ? absUrl(matArtUrl(d.art)) : undefined;
   // A mat half is about twice as wide as the (square) artwork, so cover crops its top and bottom. Anchor near the
   // top, where card art keeps the head and face, instead of the middle (which cut Judgment Dragon's head off).
-  if (url) layers.push(ART_SCRIM, `url("${url}") ${ART_FOCUS} / cover no-repeat`);
+  // The sharp print sits over the small crop: if it hasn't loaded (or isn't there), the crop shows through.
+  if (url) layers.push(ART_SCRIM, ...(hd ? [`url("${hd}") ${ART_FOCUS} / cover no-repeat`] : []), `url("${url}") ${ART_FOCUS} / cover no-repeat`);
   layers.push(d.surface);
   return layers.join(', ');
 }

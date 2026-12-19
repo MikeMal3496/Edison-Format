@@ -33,6 +33,17 @@ function urlFor(id: number, kind: ImageKind) {
   return BASE ? `${BASE}${kind}/${id}.webp` : cdnImageUrl(id, kind);
 }
 
+/**
+ * The sharp playmat print of a card's art: a 1600 px AI upscale (art/mats/upscale.py), made for the art mats only.
+ * Falls back to YGOPRODeck's 624 px crop when the app serves no images of its own.
+ */
+export function matArtUrl(name: string): string | undefined {
+  const id = cardImageId(name);
+  if (!id) return undefined;
+  // committed in public/mats/, beside the build-time card folder
+  return BASE ? `${BASE.replace(/cards\/$/, 'mats/')}${id}.webp` : cdnImageUrl(id, 'a');
+}
+
 /** A card's picture URL (undefined when the card has no picture). */
 export function cardImageUrl(name: string | undefined, kind: ImageKind): string | undefined {
   const id = name ? cardImageId(name) : undefined;
