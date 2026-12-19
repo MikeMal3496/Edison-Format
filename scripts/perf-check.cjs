@@ -31,7 +31,7 @@ const OUT = pos[1] || require('os').tmpdir() + '/edison-perf.json';
 const COMPARE = opt('--compare');
 const SHOTS = opt('--shots');
 const AI_TURNS = Number(opt('--ai-turns') || 4);
-const ONLY = (opt('--only') || 'duel,taps,screens,scroll,packs').split(',');
+const ONLY = (opt('--only') || 'duel,taps,screens,scroll').split(',');
 const CPU = Number(opt('--cpu') || 4);
 if (SHOTS) fs.mkdirSync(SHOTS, { recursive: true });
 
@@ -458,16 +458,11 @@ async function tapLatency(page, selector, o = {}) {
 const TAPS = [
   ['title', 'home: tab bar', '.tabbar .tab:not(.on)'],
   ['title', 'home: tile', '.home-tile'],
-  ['title', 'home: CTA', '.home-cta'],
-  ['collection', 'collection: tile', '.home-tile'],
+  ['title', 'home: CTA', '[data-test=home-duel]'],
   ['settings', 'settings: segmented', '.seg-btn:not(.on)'],
   ['settings', 'settings: list row', '.ios-row--nav'],
   ['database', 'database: card', '.cb-row, .cb-cell'],
   ['database', 'database: chip', '.cb-kind.chip'],
-  ['binder', 'binder: card cell', '.bd-cell'],
-  ['packs', 'packs: primary button', '.ps-actions .ui-btn-primary'],
-  ['draft', 'draft: preset', '.dr-preset:not(.on)'],
-  ['events', 'events: row', '.ios-row--nav'],
 ];
 
 async function measureTaps(browser, res) {
@@ -489,11 +484,7 @@ async function measureTaps(browser, res) {
 const SCREENS = [
   ['Home', 'title'],
   ['Duel hub', 'play'],
-  ['Draft', 'draft'],
   ['Deck Builder', 'deck-builder'],
-  ['Packs', 'packs'],
-  ['Binder', 'binder'],
-  ['Events', 'events'],
   ['Settings', 'settings'],
   ['Database', 'database'],
 ];
@@ -564,7 +555,6 @@ async function measureScroll(browser, res) {
   const { ctx, page } = await newPage(browser);
   res.scroll = {};
   for (const [label, route] of [
-    ['Binder', 'binder'],
     ['Database', 'database'],
     ['Deck Builder', 'deck-builder'],
   ]) {

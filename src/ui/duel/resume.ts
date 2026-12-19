@@ -17,14 +17,16 @@ import type { CardData } from '../../engine/card';
 import type { DeckList } from '../../engine/game';
 import type { Decision } from '../../engine/replay';
 import type { PlayerId } from '../../engine/types';
-import type { GameResult } from '../../tournament/types';
+import type { GameResult } from '../../swiss/types';
 import type { DuelSide } from './api';
 
 export const ACTIVE_DUEL_KEY = 'edison.duel.active.v1';
 /** Set while a saved game is being replayed; still set on the next launch = that restore killed the app. */
 export const RESTORING_KEY = 'edison.duel.restoring.v1';
 
-export type ResumeKind = 'vsai' | 'locals' | 'events' | 'draft' | 'tournament' | 'friend' | 'friend-locals' | 'invitational';
+export type ResumeKind = 'vsai' | 'friend' | 'friend-locals';
+/** Modes this build still has: a duel saved in a removed mode (Draft, Events, Locals Night...) is dropped. */
+const LIVE_KINDS: readonly string[] = ['vsai', 'friend', 'friend-locals'];
 
 /** Where a duel belongs: which mode, which match in it, and how to get back there. */
 export interface ResumeTag {
@@ -120,6 +122,10 @@ export function loadActiveDuel(): SavedDuel | null {
     const d = JSON.parse(raw) as SavedDuel;
     if (!d || d.v !== 1 || !d.tag?.key || !Array.isArray(d.setup?.sides) || d.setup.sides.length !== 2 || !Array.isArray(d.games)) return null;
     if (d.game && !Array.isArray(d.game.log)) return null;
+    if (!LIVE_KINDS.includes(d.tag.kind)) {
+      localStorage.removeItem(ACTIVE_DUEL_KEY);
+      return null;
+    }
     return d;
   } catch {
     return null;
@@ -269,11 +275,6 @@ export function duelSummary(d: SavedDuel): { opponent: string; line: string } {
 
 export const MODE_LABEL: Record<ResumeKind, string> = {
   vsai: 'Duel vs AI',
-  locals: 'Locals Night',
-  events: 'Event',
-  draft: 'Draft',
-  tournament: 'Tournament',
   friend: 'Play a friend',
   'friend-locals': 'Friends Locals',
-  invitational: 'Edison Invitational',
 };

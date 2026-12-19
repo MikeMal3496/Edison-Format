@@ -21,9 +21,8 @@ import { fileURLToPath } from 'node:url';
 import { AIController, type Difficulty } from '../src/ai/ai';
 import { findCard } from '../src/cards';
 import { cardValue } from '../src/cards/helpers';
-import { playableSet } from '../src/collection/catalog';
 import { PREMADE_DECKS, buildDeckList } from '../src/decks';
-import { draftPool } from '../src/draft/cards';
+import { allCards } from '../src/cards';
 import type { CardData, CardInstance } from '../src/engine/card';
 import { Game, type ChainLink, type DeckList } from '../src/engine/game';
 import { Rng } from '../src/engine/rng';
@@ -43,7 +42,15 @@ const WORKER = args.includes('--worker');
 const TRACE = (arg('trace', '') ?? '').split(',').filter(Boolean);
 const CONTEXTS = args.includes('--contexts');
 const WORKERS = Number(arg('workers', String(Math.max(1, cpus().length))));
-const DRAFT_CODES = ['TDGS', 'CSOC', 'GLAS', 'PTDN', 'LODT', 'CRMS', 'RGBT', 'ANPR', 'SOVR', 'ABPF', 'HA01'];
+// Random-deck pools: 'POOL' is every card; the others are fixed slices of it, about a booster set's size each
+// (like a set-limited deck), so random games cover different corners of the card pool.
+const DRAFT_CODES = ['S0', 'S1', 'S2', 'S3', 'S4', 'S5', 'S6', 'S7', 'S8', 'S9', 'S10'];
+function poolCards(code: string): CardData[] {
+  const all = allCards();
+  if (code === 'POOL') return all;
+  const k = Number(code.slice(1));
+  return all.filter((_, i) => i % DRAFT_CODES.length === k);
+}
 
 interface Blunder {
   type: string;
@@ -70,7 +77,7 @@ function hash(n: number) {
 }
 
 function randomDeck(code: string, rng: Rng): DeckList {
-  const cards = code === 'POOL' ? draftPool() : (playableSet(code)?.playable ?? []).map((n) => findCard(n)).filter((c): c is CardData => !!c && !c.isToken);
+  const cards = poolCards(code);
   const isExtra = (c: CardData) => !!(c.mtypes?.includes('fusion') || c.mtypes?.includes('synchro'));
   const mains = cards.filter((c) => !isExtra(c));
   const main: CardData[] = [];

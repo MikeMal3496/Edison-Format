@@ -4,7 +4,7 @@ import type { Difficulty } from '../../ai/ai';
 import type { CardData } from '../../engine/card';
 import { findCard } from '../../cards';
 import { PREMADE_DECKS } from '../../decks';
-import { randomPersona } from '../../tournament/personas';
+import { randomPersona } from '../../ai/personas';
 import { badge, button, clear, h, icon, modal, segmented, type Child } from './dom';
 import { AVATAR_PRESETS, renderAvatar, renderCard } from './ext';
 import { cardArtBackground } from '../cards/images';
@@ -225,13 +225,13 @@ export function deckGroups(decks: DeckInfo[]): DeckGroup[] {
     });
   return [
     { key: 'mine', title: 'Your decks', short: 'Yours', decks: decks.filter((d) => d.ref.kind === 'custom') },
-    { key: 'winners', title: 'Tournament winners', short: 'Winners', decks: winners },
     {
       key: 'archetypes',
-      title: 'Archetypes',
-      short: 'Archetypes',
+      title: 'Meta decks',
+      short: 'Meta',
       decks: decks.filter((d) => d.ref.kind === 'premade' && !deckEvent(d)).sort((a, b) => a.tier - b.tier || a.name.localeCompare(b.name)),
     },
+    { key: 'winners', title: 'Tournament lists', short: 'Lists', decks: winners },
   ];
 }
 
@@ -774,4 +774,11 @@ export function cardByNameSafe(n: string) {
 
 export function sectionTitle(text: string, extra?: Child) {
   return h('div', { class: 'section-title' }, h('h2', null, text), extra ?? null);
+}
+
+/** Initials in a round chip: a player's avatar in lists, standings and brackets. */
+export function avatar(e: { name: string; human?: boolean }, size: number) {
+  const words = e.name.replace(/^Big /, '').replace(/[^A-Za-z ]/g, ' ').trim().split(/\s+/).filter(Boolean);
+  const ini = words.length > 1 ? words[0][0] + words[words.length - 1][0] : (words[0] ?? '?').slice(0, 1);
+  return h('span', { class: ['lx-av', e.human && 'is-you'], style: { width: `${size}px`, height: `${size}px`, fontSize: `${Math.round(size * 0.36)}px` }, 'aria-hidden': 'true' }, ini.toUpperCase());
 }

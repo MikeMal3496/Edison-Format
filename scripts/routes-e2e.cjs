@@ -2,13 +2,12 @@
 // against the built app served by `python3 -m http.server -d dist`.
 //
 // For every route and its main sub-views (params), with an empty profile and again with saved
-// progress everywhere (a duel left and saved, a Locals night, an event, a tournament, a draft,
-// Friends Locals, a Circuit season):
+// progress everywhere (a duel left and saved,
+// Friends Locals):
 //   - open it fresh, leave and come back, reload on it, history back and forward, open it twice quickly
 //   - assert: the screen is never blank, no page errors, no console errors (blocked image hosts
 //     excepted), no horizontal scroll
-// Then a brand-new player's first run: Home → Duel → pick decks → finish a duel → Packs → Draft
-// start → Deck Builder, and the "Report a problem" sheet and the in-app browser banner.
+// Then a brand-new player's first run: Home → Duel (one tap) → finish a duel → Deck Builder, and the "Report a problem" sheet and the in-app browser banner.
 //
 // Usage (after `npm run build`; Playwright is not a project dependency):
 //   npm run test:routes-e2e -- [outDir]      ONLY=<route part> limits the sweep, QUICK=1 portrait only
@@ -52,10 +51,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const ROUTES = [
   'title',
   'play',
-  'collection',
   'duel',
-  'exhibition',
-  'rivals',
   'deck-builder',
   'deck-builder?from=blackwings',
   'database',
@@ -66,23 +62,8 @@ const ROUTES = [
   'rules?tab=pool',
   'guide',
   'guide?section=rules',
-  'tournament',
-  'draft',
-  'draft?customize=1',
-  'packs',
-  'packs?tab=shop',
-  'binder',
   'friend',
   'friend-locals',
-  'locals',
-  'locals?view=history',
-  'events',
-  'events?view=season',
-  'events?view=standings',
-  'events?view=run',
-  'events?view=checkin&kind=regional',
-  'events?view=checkin&kind=sjc',
-  'profile',
   'nowhere',
 ].filter((r) => !ONLY || r.includes(ONLY));
 
@@ -192,7 +173,7 @@ async function sweepRoute(page, r, label, bag, full) {
       setTimeout(() => (location.hash = a), 0);
       setTimeout(() => (location.hash = b), 30);
     },
-    [hashOf(r), hashOf('packs')],
+    [hashOf(r), hashOf('database')],
   );
   await page.waitForTimeout(60);
   await setHash(page, r);
@@ -227,31 +208,6 @@ async function buildProgress(browser) {
     }
   };
   await page.goto(BASE + '#/title');
-  await step('Locals night', async () => {
-    await page.goto(BASE + '#/locals');
-    await clickText(page, 'button.cta', 'Check in');
-    await page.waitForFunction(() => !!localStorage.getItem('edison.locals.active.v1'));
-  });
-  await step('tournament', async () => {
-    await page.goto(BASE + '#/tournament');
-    await clickText(page, 'button.cta', 'Create tournament');
-    await page.waitForFunction(() => !!localStorage.getItem('edison.tournament.active.v1'));
-  });
-  await step('Circuit season', async () => {
-    await page.goto(BASE + '#/events');
-    await clickText(page, 'button.cta', 'Start a season');
-    await page.waitForFunction(() => !!localStorage.getItem('edison.circuit.season.v1'));
-  });
-  await step('event', async () => {
-    await page.goto(BASE + '#/events?view=checkin&kind=regional');
-    await clickText(page, 'button.cta', 'Check in');
-    await page.waitForFunction(() => !!localStorage.getItem('edison.events.active.v1'));
-  });
-  await step('draft', async () => {
-    await page.goto(BASE + '#/draft');
-    await clickText(page, 'button', 'Start draft');
-    await page.waitForFunction(() => !!localStorage.getItem('edison.draft.v1'));
-  });
   await step('Friends Locals', async () => {
     await page.goto(BASE + '#/friend-locals');
     await page.locator('[data-test=fl-create]').click();
@@ -341,17 +297,16 @@ async function firstRun(browser, viewport, tag) {
   try {
     await step('Home', async () => {
       await page.goto(BASE);
-      await page.waitForSelector('.home');
+      await page.waitForSelector('.hm');
       ok((await page.evaluate(() => localStorage.length)) >= 0, 'empty profile opens');
     });
     await step('Settings: animations Instant', async () => {
-      await page.locator('.home-gear').click();
+      await page.locator('[data-test=home-settings]').click();
       await page.locator('.seg-btn', { hasText: 'Instant' }).first().click();
     });
-    await step('Duel → pick decks', async () => {
+    await step('Duel (one tap)', async () => {
       await page.locator('.tabbar .tab[data-route=title]').click();
-      await page.locator('.home-cta').click();
-      await pickDecks(page);
+      await page.locator('[data-test=home-duel]').click();
       await page.waitForSelector('.duel-root', { timeout: 20000 });
     });
     await step('finish the duel', async () => {
@@ -361,20 +316,7 @@ async function firstRun(browser, viewport, tag) {
       await page.locator('.result-continue').click();
       await page.waitForFunction(() => !document.querySelector('.duel-root'), null, { timeout: 15000 });
     });
-    await step('Packs', async () => {
-      await page.goto(BASE + '#/packs');
-      await page.waitForSelector('.screen:not(.screen-leave)');
-    });
-    await step('Draft start', async () => {
-      await page.locator('.tabbar .tab[data-route=draft]').click();
-      await clickText(page, 'button', 'Start draft');
-      await page.waitForFunction(() => !!localStorage.getItem('edison.draft.v1'), null, { timeout: 15000 });
-      await page.getByRole('button', { name: 'Open pack' }).last().click();
-      await page.waitForTimeout(1500);
-    });
     await step('Deck Builder', async () => {
-      // the draft is full screen (no tab bar): back out first, as a player would
-      await page.getByRole('button', { name: /^Back to/ }).last().click();
       await page.locator('.tabbar .tab[data-route=deck-builder]').click();
       await page.waitForFunction(() => location.hash.startsWith('#/deck-builder'));
     });
@@ -407,7 +349,7 @@ async function reportAndBanner(browser, viewport, tag, progress) {
   await page.screenshot({ path: path.join(OUT, `banner-${tag}.png`) });
   await page.locator('.br-x').click();
   await page.reload();
-  await page.waitForSelector('.home');
+  await page.waitForSelector('.hm');
   ok(!(await page.locator('.br-banner').count()), `banner (${tag}): the dismissal is remembered`);
   // an uncaught error from the app's own code: the toast, then the sheet
   await page.evaluate(() => {

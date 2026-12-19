@@ -49,7 +49,7 @@ import { duelLogLine, reportError, setDuelDiag } from '../diag';
 import { genericWhyNot, whyRow, whySentence } from '../../cards/why-not';
 import { openReportSheet } from '../screens/report';
 import { openDuelSettings } from '../screens/settingsControls';
-import { smartPrompt } from './promptRules';
+import { fewerPrompt, smartPrompt } from './promptRules';
 
 export async function startDuel(container: HTMLElement, opts: DuelOptions): Promise<DuelResult> {
   let o = opts;
@@ -82,6 +82,9 @@ function h<K extends keyof HTMLElementTagNameMap>(tag: K, cls = '', html = ''): 
   return e;
 }
 
+/** How much of the animation time the AI's own turn takes, against your chosen speed. */
+const AI_TURN_SPEED = 0.6;
+
 class DuelScreen implements HumanUI {
   readonly game: Game;
   readonly root: HTMLElement;
@@ -105,6 +108,8 @@ class DuelScreen implements HumanUI {
   private specSpeed = 1;
   /** Fast-forward through the opponent's turn (the button); ends at the player's next decision. */
   private ff = false;
+  /** Against the AI (not online, not watching): the AI's own turn plays faster, see speed(). */
+  private aiOpp = false;
   private paused = false;
   private pauseWaiters: (() => void)[] = [];
   private aborted: GameOver | null = null;
@@ -151,6 +156,7 @@ class DuelScreen implements HumanUI {
     this.replaying = !!opts.replay?.length || !!opts.spectate?.catchUp || !!opts.undoCover;
     // Undo only against the AI: one human seat, an AI on the other, nothing from the network
     const vsAI = humanIdx >= 0 && opts.sides[1 - humanIdx].control !== 'human';
+    this.aiOpp = vsAI && !opts.remote && !opts.spectate;
     if (opts.allowUndo && vsAI && !opts.remote && !opts.spectate) this.undo = new UndoTracker(humanIdx as PlayerId);
     const controllers = opts.sides.map((side, i) => {
       // Friends Locals spectating: both seats come from the players' decision logs.
@@ -298,7 +304,10 @@ class DuelScreen implements HumanUI {
       anim: async (a) => {
         if (this.aborted && a.type !== 'negate') throw this.aborted;
         if (this.replaying) return;
-        if (a.type === 'turn') this.fidget.turnStarted(a.player as PlayerId);
+        if (a.type === 'turn') {
+          this.fidget.turnStarted(a.player as PlayerId);
+          this.applySpeedVar(); // the AI's turn runs faster (speed())
+        }
         try {
           await this.fx.handle(a);
         } catch (e) {
@@ -512,7 +521,10 @@ class DuelScreen implements HumanUI {
     if (!(base > 0)) return 0;
     const ff = this.ff ? FAST_FORWARD : 1;
     if (this.spectator) return this.specSpeed >= 1000 ? 0 : (base / this.specSpeed) * ff;
-    return base * ff;
+    // The AI's turn is waiting time for the player: it plays at AI_TURN_SPEED of the chosen speed (still slow
+    // enough to follow, the log has every step). Your own turn keeps the speed you picked.
+    const aiTurn = this.aiOpp && this.game?.turnPlayer !== undefined && this.game.turnPlayer !== this.me;
+    return base * ff * (aiTurn ? AI_TURN_SPEED : 1);
   }
 
   /** Fast-forward on / off (see hurry.ts). */
@@ -1520,7 +1532,9 @@ class DuelScreen implements HumanUI {
   // ------------------------------------------------------------------ HumanUI: prompts
   private shouldPrompt(p: PlayerId, req: ResponseRequest): boolean {
     if (!req.options.length) return false;
-    if (getSettings().responsePrompts === 'always') return true;
+    const mode = getSettings().responsePrompts;
+    if (mode === 'always') return true;
+    if (mode === 'fewer') return fewerPrompt(this.game, p, req);
     return smartPrompt(this.game, p, req, (o) => this.aiScore(p, o));
   }
 

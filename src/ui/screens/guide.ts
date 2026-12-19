@@ -26,25 +26,22 @@ function tabsSection() {
   return section(
     'tabs',
     'Getting around',
-    h('p', { class: 'gd-muted' }, 'Five tabs along the bottom of the screen.'),
+    h('p', { class: 'gd-muted' }, 'Three tabs: along the bottom on a phone, down the left side on a laptop.'),
     h(
       'div',
       { class: 'gd-tabs' },
       tab(
         'Play',
         'swords',
-        h('p', null, 'Pick up an unfinished duel or event and see this week’s play. ', b('Duel vs AI'), ': choose your deck and the AI’s deck, Easy / Normal / Hard, single game or best of three.'),
+        h('p', null, b('Duel'), ': one tap starts a duel with your last deck against a random meta deck. ', b('Choose decks'), ': pick your deck and the AI’s deck, Easy / Normal / Hard, single game or best of three.'),
         list(
           [b('Play a friend'), ': a 1-on-1 online duel with a room code.'],
           [b('Friends Locals'), `: a Swiss tournament for ${MIN_PLAYERS}–${MAX_PLAYERS} people, each on their own phone. One person hosts and runs it as organiser.`],
-          [b('Watch AI vs AI'), ': two AI decks play each other, handy for testing a matchup.'],
-          [b('Profile and Settings'), ' (the gear, top corner of every tab): your ratings and record; your name, Your table (playmat, sleeves and binder), How to Play & Banlist, Rules updates, sound, ', b('Report a problem'), ' and this Guide.'],
+          [b('Profile and Settings'), ' (the gear, top corner of every tab): your name, Your table (playmat, sleeves and binder), How to Play & Banlist, Rules updates, sound, ', b('Report a problem'), ' and this Guide.'],
         ),
       ),
-      tab('Events', 'trophy', h('p', null, 'Locals Night at the card shop, Regional Qualifiers, the Championship Series and Nationals, the 12-week Circuit season, and an unranked practice Tournament with your own field size.')),
-      tab('Draft', 'cards', h('p', null, 'Draft and Sealed from 2010-era packs. Forbidden cards never show up in packs.')),
-      tab('Collection', 'store', h('p', null, 'Open Packs, buy and sell singles at the Card Shop, trade with the Locals regulars, and see your Binder.')),
-      tab('Decks', 'edit', h('p', null, 'Build and edit decks, and search every card in the Card Database. The builder checks each deck against the banlist and the deck-size rules (40–60 Main, up to 15 Extra, up to 15 Side) and tells you what to fix.')),
+      tab('Decks', 'edit', h('p', null, 'Build and edit decks. The builder checks each deck against the banlist and the deck-size rules (40–60 Main, up to 15 Extra, up to 15 Side) and tells you what to fix.')),
+      tab('Cards', 'cards', h('p', null, 'Search every card in the Edison card pool, the March 2010 banlist and the rules.')),
     ),
   );
 }
@@ -61,8 +58,10 @@ function duelSection() {
       [
         b('Response prompts'),
         ' (Settings): ',
-        b('Smart'),
+        b('Auto'),
         ' always asks during chains, attacks and the Damage Step, and otherwise only at the moments a trick makes sense: your Standby Phase, the opponent’s Standby and End Phase, and right after they summon. ',
+        b('Fewer'),
+        ' asks only when the opponent activates a card, attacks or summons something you can negate, or when your own card triggers. ',
         b('Always'),
         ' asks at every chance to respond.',
       ],

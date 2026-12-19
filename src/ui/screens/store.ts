@@ -1,6 +1,7 @@
 // Persistent app data: custom decks, lifetime stats and tournament history.
 import { PREMADE_DECKS, buildDeckList, validateDeck, type DeckDef } from '../../decks';
 import { findCard } from '../../cards';
+import { isYdke, looksLikeYdk, parseYdk, parseYdke } from '../../cards/ydk';
 import type { DeckList } from '../../engine/game';
 import { loadJSON, saveJSON } from '../settings';
 
@@ -223,7 +224,16 @@ export interface ParsedDeck {
   name?: string;
 }
 
+/** A decklist as text ("3 Card Name" lines), a .ydk file (passcodes) or a ydke:// link. */
 export function parseDeckText(text: string): ParsedDeck {
+  if (isYdke(text)) {
+    try {
+      return parseYdke(text);
+    } catch {
+      return { main: [], extra: [], side: [], unknown: ['that ydke:// link is damaged'] };
+    }
+  }
+  if (looksLikeYdk(text)) return parseYdk(text);
   const out: ParsedDeck = { main: [], extra: [], side: [], unknown: [] };
   let section: 'main' | 'extra' | 'side' | null = null;
   const add = (list: Entry[], name: string, n: number) => {

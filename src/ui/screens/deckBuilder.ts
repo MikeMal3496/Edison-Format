@@ -1,10 +1,10 @@
 // Deck Builder: card browser + editable Main/Extra/Side deck with live validation and stats.
 import { findCard } from '../../cards';
-import { PREMADE_DECKS } from '../../decks';
+import { PREMADE_DECKS, validateDeck } from '../../decks';
+import { toYdk, toYdke } from '../../cards/ydk';
 import type { CardData } from '../../engine/card';
 import { isExtraCard, cardBrowser, sortCards } from './cardBrowser';
 import { cardDetail, deckTile } from './components';
-import { collectionAddBlock, installCollectionOverlay } from './collectionDeck';
 import { append, button, clear, confirmDialog, h, icon, modal, promptDialog, segmented, toast, type Child } from './dom';
 import { zoomCard } from '../cards/zoom';
 import { renderCard } from './ext';
@@ -76,11 +76,6 @@ export function deckBuilderScreen(params: Params): Screen {
     }
     if (copies(name) >= lim) {
       if (!quiet) toast(lim === 3 ? `Maximum 3 copies of ${c.name}.` : `${c.name} is ${lim === 1 ? 'Limited' : 'Semi-Limited'} (${lim} cop${lim === 1 ? 'y' : 'ies'}).`, 'error');
-      return false;
-    }
-    const owned = collectionAddBlock(c.name, copies(name)); // Collection mode (see collectionDeck.ts)
-    if (owned) {
-      if (!quiet) toast(owned, 'error');
       return false;
     }
     if (deckCount(list(section)) >= MAX[section]) {
@@ -175,7 +170,6 @@ export function deckBuilderScreen(params: Params): Screen {
     },
   });
   const browserCol = h('section', { class: 'db-col db-browser' }, browser.el);
-  installCollectionOverlay(browser.el); // owned counts + "Use my collection" switch
   browserCol.addEventListener('dragover', (e) => {
     if (e.dataTransfer?.types.includes(DRAG_TYPE)) {
       e.preventDefault();
@@ -592,17 +586,34 @@ export function deckBuilderScreen(params: Params): Screen {
   function exportDeck() {
     if (!cur) return;
     const text = exportDeckText(cur);
+    const ydk = toYdk(cur);
+    const ydke = toYdke(cur);
     const ta = h('textarea', { class: 'textarea', readonly: true, 'aria-label': 'Decklist' }, text);
+    const safeName = cur.name.replace(/[^\w\- ]+/g, '') || 'deck';
     modal(
       `Export ${cur.name}`,
-      h('div', { class: 'io-body' }, h('p', { class: 'muted' }, 'Plain-text decklist: one "count Card Name" per line, with #main / #extra / #side sections.'), ta),
+      h(
+        'div',
+        { class: 'io-body' },
+        h('p', { class: 'muted' }, 'Plain-text decklist: one "count Card Name" per line. For YGOPRODeck, EDOPro or Dueling Nexus, use the ydke:// link or the .ydk file.'),
+        ta,
+        ydk.missing.length ? h('p', { class: 'io-report' }, h('span', { class: 'bad' }, `No passcode for ${ydk.missing.join(', ')}: left out of the .ydk and the ydke:// link.`)) : null,
+      ),
       [
         {
-          label: 'Download .txt',
+          label: 'Download .ydk',
           icon: 'download',
           onClick: () => {
-            const a = h('a', { href: URL.createObjectURL(new Blob([text], { type: 'text/plain' })), download: `${cur!.name.replace(/[^\w\- ]+/g, '')}.txt` });
+            const a = h('a', { href: URL.createObjectURL(new Blob([ydk.text], { type: 'text/plain' })), download: `${safeName}.ydk` });
             a.click();
+            return false;
+          },
+        },
+        {
+          label: 'Copy ydke:// link',
+          icon: 'copy',
+          onClick: () => {
+            copyText(ydke.url);
             return false;
           },
         },
@@ -632,6 +643,17 @@ export function deckBuilderScreen(params: Params): Screen {
         p.unknown.length ? h('span', { class: 'bad' }, ` · ${p.unknown.length} unknown: ${p.unknown.slice(0, 4).join(', ')}${p.unknown.length > 4 ? '…' : ''}`) : null,
         !n && ta.value.trim() ? h('span', { class: 'bad' }, ' · nothing recognised') : null,
       ]);
+      // the legality check against the March 2010 list, before importing
+      if (n) {
+        const problems = validateDeck(p);
+        append(report, [
+          h(
+            'div',
+            { class: ['io-legal', problems.length ? 'bad' : 'good'] },
+            problems.length ? `Not legal in Edison: ${problems.slice(0, 3).join(' ')}${problems.length > 3 ? ` (+${problems.length - 3} more)` : ''}` : 'Legal under the March 2010 Forbidden & Limited list.',
+          ),
+        ]);
+      }
     };
     ta.addEventListener('input', preview);
     const doImport = (asNew: boolean) => {
@@ -677,7 +699,7 @@ export function deckBuilderScreen(params: Params): Screen {
     ];
     if (cur) actions.push({ label: 'Replace current deck', onClick: () => doImport(false) });
     actions.push({ label: 'Import as new deck', variant: 'primary', icon: 'upload', onClick: () => doImport(true) });
-    modal('Import decklist', h('div', { class: 'io-body' }, h('p', { class: 'muted' }, 'Paste a decklist. Lines look like "3 Card Name" (also "3x Card Name"); use #main, #extra and #side headers.'), ta, report), actions, { wide: true });
+    modal('Import decklist', h('div', { class: 'io-body' }, h('p', { class: 'muted' }, 'Paste a decklist ("3 Card Name" lines with #main, #extra and #side headers), a .ydk file or a ydke:// link from YGOPRODeck, EDOPro or Dueling Nexus.'), ta, report), actions, { wide: true });
     setTimeout(() => ta.focus(), 50);
   }
   function testHand() {

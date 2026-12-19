@@ -1,0 +1,257 @@
+/* ==========================================================================
+   Home (title.ts). One column on a phone; on a laptop the title and the Duel button sit beside the ace of your
+   deck, with that card's artwork as a soft glow behind the page.
+   ========================================================================== */
+.hm {
+  position: relative;
+  min-height: 100dvh;
+  overflow-x: hidden;
+  background: var(--bg-0);
+  padding-bottom: calc(96px + env(safe-area-inset-bottom, 0px));
+  isolation: isolate;
+}
+.hm-glow {
+  position: absolute;
+  inset: -10% -10% auto -10%;
+  height: 720px;
+  z-index: -1;
+  background-size: cover;
+  background-position: center 30%;
+  filter: blur(70px) saturate(1.25);
+  opacity: 0.38;
+  pointer-events: none;
+  mask-image: linear-gradient(180deg, #000 0%, #000 35%, transparent 100%);
+  -webkit-mask-image: linear-gradient(180deg, #000 0%, #000 35%, transparent 100%);
+}
+.hm-gear {
+  position: absolute;
+  top: max(16px, env(safe-area-inset-top, 0px));
+  right: max(16px, env(safe-area-inset-right, 0px));
+  z-index: 2;
+  width: 42px;
+  height: 42px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  background: rgba(20, 21, 24, 0.55);
+  color: var(--text);
+  cursor: pointer;
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  transition: background var(--dur-fast) var(--ease-out);
+}
+.hm-gear:hover { background: rgba(40, 41, 46, 0.8); }
+.hm-gear .icon { width: 20px; height: 20px; }
+
+.hm-wrap {
+  max-width: 1120px;
+  margin: 0 auto;
+  padding: 0 max(20px, env(safe-area-inset-left, 0px)) 0 max(20px, env(safe-area-inset-right, 0px));
+  display: grid;
+  gap: 40px;
+}
+
+/* ---- hero */
+.hm-hero {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 28px;
+  padding-top: calc(max(16px, env(safe-area-inset-top, 0px)) + 56px);
+}
+.hm-stage {
+  order: -1;
+  display: grid;
+  place-items: center;
+}
+.hm-ace {
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+  transform: rotate(-3deg);
+  transition: transform var(--dur-slow) var(--ease-spring);
+  filter: drop-shadow(0 24px 40px rgba(0, 0, 0, 0.6));
+}
+.hm-ace .yc { --yc-w: clamp(150px, 42vw, 210px); box-shadow: none; }
+.hm-ace:hover { transform: rotate(-1deg) translateY(-6px) scale(1.02); }
+.hm-copy {
+  display: grid;
+  gap: 12px;
+  align-content: center;
+  justify-items: start;
+}
+.hm-eyebrow {
+  font: 600 12px/1 var(--font);
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: rgba(236, 235, 231, 0.6);
+}
+.hm-title {
+  margin: 0;
+  font: 800 clamp(56px, 15vw, 104px) / 0.9 var(--font-display);
+  letter-spacing: -0.045em;
+  color: #fff;
+}
+.hm-sub {
+  margin: 0 0 8px;
+  max-width: 34ch;
+  text-align: left;
+  font: 400 17px/1.45 var(--font);
+  color: rgba(236, 235, 231, 0.72);
+}
+.hm-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  width: 100%;
+}
+.hm-cta {
+  flex: 1 1 220px;
+  max-width: 320px;
+  height: 58px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  border: 0;
+  border-radius: 16px;
+  background: #f4f1ea;
+  color: #101012;
+  font: 700 19px var(--font);
+  letter-spacing: -0.01em;
+  cursor: pointer;
+  box-shadow: inset 0 1px 0 #fff, 0 10px 30px rgba(0, 0, 0, 0.35);
+  transition: transform var(--dur-fast) var(--ease-out), background var(--dur-fast) var(--ease-out), box-shadow var(--dur-base) var(--ease-out);
+}
+.hm-cta .icon { width: 21px; height: 21px; }
+.hm-cta:hover { background: #fff; box-shadow: inset 0 1px 0 #fff, 0 14px 36px rgba(0, 0, 0, 0.45); }
+.hm-cta:active { transform: scale(0.98); }
+.hm-ghost {
+  height: 58px;
+  padding: 0 22px;
+  border-radius: 16px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: rgba(255, 255, 255, 0.04);
+  color: var(--text);
+  font: 600 16px var(--font);
+  cursor: pointer;
+  transition: background var(--dur-fast) var(--ease-out), border-color var(--dur-fast) var(--ease-out);
+}
+.hm-ghost:hover { background: rgba(255, 255, 255, 0.09); border-color: rgba(255, 255, 255, 0.22); }
+.hm-match {
+  margin: 2px 0 0;
+  font: 400 14px/1.4 var(--font);
+  color: var(--muted);
+}
+.hm-match b { color: var(--text-2, #d9d7d1); font-weight: 600; }
+.hm-record {
+  margin: 0;
+  font: 500 13px var(--font);
+  font-variant-numeric: tabular-nums;
+  color: var(--faint, rgba(236, 235, 231, 0.45));
+}
+.hm-resume { width: 100%; max-width: 560px; }
+
+/* ---- sections */
+.hm-section { display: grid; gap: 14px; }
+.hm-h {
+  margin: 0;
+  font: 700 13px var(--font);
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.hm-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+.hm-grid .home-tile { aspect-ratio: auto; height: 132px; }
+
+.hm-links {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+.hm-link {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 64px;
+  padding: 12px 14px;
+  border-radius: 14px;
+  border: 1px solid var(--line);
+  background: var(--bg-1);
+  color: var(--text);
+  text-align: left;
+  cursor: pointer;
+  transition: background var(--dur-fast) var(--ease-out), border-color var(--dur-fast) var(--ease-out);
+}
+.hm-link:hover { background: var(--bg-2); border-color: rgba(255, 255, 255, 0.12); }
+.hm-link .icon { flex: none; width: 20px; height: 20px; color: var(--muted); }
+.hm-link span { display: grid; gap: 2px; min-width: 0; }
+.hm-link b { font: 600 15px var(--font); }
+.hm-link small { font: 400 12.5px var(--font); color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.hm-foot {
+  margin: 0;
+  font: 400 12px var(--font);
+  color: var(--faint, rgba(236, 235, 231, 0.4));
+}
+
+@media (max-width: 560px) {
+  .hm-links { grid-template-columns: 1fr; }
+  .hm-grid { grid-template-columns: 1fr; }
+  .hm-cta { max-width: none; }
+  .hm-ghost { flex: 1 1 100%; height: 50px; }
+}
+
+/* ---- laptop and desktop: title and actions on the left, the card on the right */
+@media (min-width: 900px) {
+  .hm-wrap { gap: 56px; padding-left: 48px; padding-right: 48px; }
+  .hm-hero {
+    grid-template-columns: minmax(0, 1.15fr) minmax(0, 0.85fr);
+    align-items: center;
+    min-height: min(640px, 72vh);
+    padding-top: 72px;
+  }
+  .hm-stage { order: 0; }
+  .hm-ace .yc { --yc-w: clamp(230px, 22vw, 300px); }
+  .hm-gear { top: 22px; right: 28px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hm-ace, .hm-cta { transition: none; }
+}
+
+/* ==========================================================================
+   Navigation on a laptop: the phone's bottom tab bar becomes a slim rail on the left.
+   ========================================================================== */
+@media (min-width: 900px) and (min-height: 560px) {
+  body.has-tabbar:not(.in-duel) { --rail-w: 84px; --tabbar-h: 0px; }
+  body.has-tabbar:not(.in-duel) #app > .screen { left: var(--rail-w); }
+  .tabbar {
+    top: 0;
+    right: auto;
+    bottom: 0;
+    width: var(--rail-w, 84px);
+    display: flex !important;
+    flex-direction: column;
+    justify-content: flex-start;
+    gap: 6px;
+    padding: 84px 8px 20px !important;
+    border-top: 0 !important;
+    border-right: 1px solid rgba(255, 255, 255, 0.06);
+    background: rgba(12, 13, 15, 0.96) !important;
+  }
+  body.in-duel .tabbar { display: none !important; }
+  .tabbar .tab {
+    min-height: 64px;
+    border-radius: 14px;
+    font-size: 11.5px;
+    transition: background var(--dur-fast) var(--ease-out), color var(--dur-fast) var(--ease-out);
+  }
+  .tabbar .tab:hover { background: rgba(255, 255, 255, 0.05); color: var(--text); }
+  .tabbar .tab.on { background: rgba(255, 255, 255, 0.08); }
+  .hm { padding-bottom: 48px; }
+}

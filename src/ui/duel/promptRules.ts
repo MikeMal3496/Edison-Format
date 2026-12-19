@@ -53,3 +53,28 @@ export function smartPrompt(game: Game, p: PlayerId, req: ResponseRequest, aiSco
     return smartTrick(game, p, req.kind, o);
   });
 }
+
+/**
+ * "Fewer" prompts: stop only when the opponent does something you can answer, or one of your own effects triggers.
+ *  - a chain: only when the opponent's card is on top of it (never to chain onto your own card);
+ *  - an attack: only when the opponent attacks;
+ *  - a summon you can negate (Solemn Judgment, Bottomless Trap Hole...): always;
+ *  - any other window (the Damage Step, phase and priority windows): only for an effect that just triggered.
+ * Quiet phase-window tricks (Standby Phase Book of Moon...) are never offered here: that is what "Auto" is for.
+ */
+export function fewerPrompt(game: Game, p: PlayerId, req: ResponseRequest): boolean {
+  if (!req.options.length) return false;
+  const triggered = req.options.some((o) => !!o.event);
+  switch (req.kind) {
+    case 'chain': {
+      const top = game.chain[game.chain.length - 1];
+      return (!!top && top.player !== p) || triggered;
+    }
+    case 'attack':
+      return (!!game.battle && game.battle.attacker.controller !== p) || triggered;
+    case 'summonNegation':
+      return true;
+    default:
+      return triggered;
+  }
+}

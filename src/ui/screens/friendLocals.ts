@@ -5,7 +5,7 @@
 //   Landing   → Create tournament (this phone organises and plays) or Join with a code
 //   Lobby     → players, deck registration (locked once the event starts), format, Ready, Start
 //   Event     → Round (your table, pairings, watch a match) · Standings · Bracket · Organiser
-//   Ceremony  → your placing and prize, the champion, final standings; history on this phone
+//   Ceremony  → your placing, the champion, final standings; history on this phone
 //
 // Each pairing plays its match directly between the two phones (FriendSession with MatchHooks),
 // reports it with the decision logs, and the organiser's phone verifies it by replaying it.
@@ -15,15 +15,15 @@
 //
 // Test hooks: the Play a friend hooks (`peer`, `netbot`, `netpace`) apply; with `netbot` the
 // screen also starts your match by itself and exposes window.__edisonLocals.
+import './swiss.css';
 import './friendLocals.css';
-import { grantPrize } from '../../collection/api';
 import type { PlayerId } from '../../engine/types';
-import { matchOutcome } from '../../tournament/simulate';
+import { matchOutcome } from '../../swiss/swiss';
 import { newRoomCode, normalizeRoomCode, type WireDeck } from '../../net/protocol';
 import { PeerTransport } from '../../net/peerTransport';
 import type { Room, RoomSnapshot } from '../../net/room';
 import { SpectateClient, SpectateError } from '../../net/spectate';
-import { FRIENDS_PRIZES, TourneyHost, friendsPrizesFor, placeIn, viewStandings, type HostState } from '../../net/tournament';
+import { TourneyHost, placeIn, viewStandings, type HostState } from '../../net/tournament';
 import { TourneyClient, reportFromRoom, type ClientSnapshot } from '../../net/tourneyClient';
 import { MAX_PLAYERS, MIN_PLAYERS, NAME_MAX, matchRoomCode, type TMatch, type TPlayerView, type TSettings, type TView } from '../../net/tourneyProtocol';
 import { TransportError } from '../../net/transport';
@@ -36,7 +36,7 @@ import { getSettings, loadJSON, saveJSON } from '../settings';
 import { ctaButton, deckShelf, iosGroup, lobbySection, stickyBar } from './components';
 import { button, confirmDialog, h, icon, promptDialog, segmented, toast, toggle } from './dom';
 import { FriendSession, botLevel, clientId, errorText, mePlayer, query, serverConfig, wireDeck } from './friend';
-import { avatar, packIcon } from './locals';
+import { avatar } from './components';
 import { frame, go, lockNav, scrollToTop, type Screen } from './nav';
 import { allDeckInfos, ordinal, type DeckInfo } from './store';
 import { artInto } from './components';
@@ -72,8 +72,6 @@ export interface FriendsLocalsHistory {
   championDeck: string | null;
   deckName: string | null;
   organiser: boolean;
-  packs: number;
-  coins: number;
 }
 
 interface Prefs {
@@ -730,15 +728,13 @@ class EventSession {
 
   // ---------------------------------------------------------------- finishing
 
-  /** The event is over: grant this phone's prize once and write the history entry. */
+  /** The event is over: write the history entry once. */
   private finish(v: TView) {
     const me = this.client.me.clientId;
     const hist = loadFriendsLocalsHistory();
     if (hist.some((x) => x.tid === v.tid)) return;
     const st = viewStandings(v).find((x) => x.id === me);
     if (!st) return;
-    const lines = friendsPrizesFor(v, me);
-    for (const l of lines) if (l.packs || l.coins) grantPrize({ packs: l.packs || undefined, coins: l.coins || undefined, reason: l.reason });
     const champ = v.players.find((p) => p.id === v.placements?.[0]);
     const entry: FriendsLocalsHistory = {
       tid: v.tid,
@@ -752,8 +748,6 @@ class EventSession {
       championDeck: champ?.deckName ?? null,
       deckName: this.client.deck?.name ?? null,
       organiser: !!this.host,
-      packs: lines.reduce((a, l) => a + l.packs, 0),
-      coins: lines.reduce((a, l) => a + l.coins, 0),
     };
     saveJSON(HISTORY_KEY, [entry, ...hist].slice(0, 50));
     haptic('success');
@@ -1220,9 +1214,6 @@ class EventSession {
     const me = this.client.me.clientId;
     const place = placeIn(v, me);
     const st = viewStandings(v).find((x) => x.id === me);
-    const lines = friendsPrizesFor(v, me);
-    const packs = lines.reduce((a, l) => a + l.packs, 0);
-    const coins = lines.reduce((a, l) => a + l.coins, 0);
     const champ = v.players.find((p) => p.id === v.placements?.[0])!;
     const madeCut = !!v.top[0]?.some((m) => m.a === me || m.b === me);
     const headline = place === 1 ? 'Champion' : place === 2 && v.top.length ? 'Finalist' : madeCut ? `Top ${v.topCut}` : 'Thanks for playing';
@@ -1246,25 +1237,10 @@ class EventSession {
       ),
       h(
         'div',
-        { class: 'lx-cer-prize' },
-        h('span', { class: 'lx-k' }, 'Your prize'),
-        packs
-          ? h(
-              'div',
-              { class: 'lx-packstack', style: { '--n': String(packs) } },
-              Array.from({ length: packs }, (_, i) => h('span', { class: 'lx-pack', style: { '--i': String(i) } }, h('span', { class: 'lx-pack-crimp' }), h('span', { class: 'lx-pack-mark' }, 'EDISON'), h('span', { class: 'lx-pack-crimp' }))),
-            )
-          : null,
-        h('div', { class: 'lx-cer-total' }, packs ? h('b', null, `${packs} booster pack${packs === 1 ? '' : 's'}`) : null, h('span', null, `${packs ? ' + ' : ''}${coins} DP`)),
-        h('div', { class: 'lx-cer-lines' }, lines.map((l) => h('div', { class: 'lx-cer-row' }, h('span', null, l.reason.replace(/^Friends Locals · /, '')), h('span', null, [l.packs ? `${l.packs} pack${l.packs === 1 ? '' : 's'}` : '', l.coins ? `${l.coins} DP` : ''].filter(Boolean).join(' · '))))),
-      ),
-      h(
-        'div',
         { class: 'lx-cer-champ' },
         avatar({ name: champ.name, human: champ.id === me }, 40),
         h('div', null, h('span', { class: 'lx-k' }, 'Champion'), h('b', null, champ.id === me ? 'You' : champ.name), h('span', null, champ.deckName ?? '')),
       ),
-      h('p', { class: 'fr-hint fl-cer-foot' }, `Prizes are on this phone: ${FRIENDS_PRIZES.first.packs} packs for 1st, ${FRIENDS_PRIZES.second.packs} for 2nd, DP for everyone. Online events do not change your rating.`),
     );
   }
 
@@ -1519,5 +1495,5 @@ async function shareEvent(code: string) {
 }
 
 const sleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
-void packIcon;
+
 void (null as unknown as PlayerId);

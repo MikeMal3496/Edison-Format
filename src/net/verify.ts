@@ -16,8 +16,8 @@ import type { Action, Activation, PlayerController } from '../engine/controller'
 import { Game, GameOver } from '../engine/game';
 import { RecordingController, type Decision } from '../engine/replay';
 import type { BattlePos, PlayerId } from '../engine/types';
-import { matchOutcome } from '../tournament/simulate';
-import type { GameResult } from '../tournament/types';
+import { matchOutcome } from '../swiss/swiss';
+import type { GameResult } from '../swiss/types';
 import { gameSeed, type GameEnd, type WireDeck } from './protocol';
 import type { Report } from './tourneyProtocol';
 

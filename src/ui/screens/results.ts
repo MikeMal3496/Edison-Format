@@ -1,5 +1,5 @@
 // Match results screen.
-import type { GameResult } from '../../tournament/types';
+import type { GameResult } from '../../swiss/types';
 import { button, h, icon, ICONS, type Child } from './dom';
 import { artInto, signatureForDeckName } from './components';
 import type { MatchOutcome, MatchSetup } from './match';

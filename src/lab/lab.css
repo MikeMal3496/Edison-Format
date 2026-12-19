@@ -3,8 +3,6 @@
    lines, generous space, no ornament. Every rule is under html.lab, which only the Lab build sets
    (src/lab/index.ts). The menus are light; a duel keeps the app's dark table so the cards stay the brightest
    thing on screen (the light tokens switch off while a duel is on screen).
-   The only pictures are the regulars' portraits in src/lab/art (192 px WebP, about 4 KB each, shown in black
-   and white). They are referenced only from this file, so the normal build never bundles them.
    ========================================================================== */
 .lab:not(:has(.duel-root)) {
   color-scheme: light;
@@ -278,28 +276,6 @@
 .lab .duel-root .fx-num {
   font-size: 1.35em;
   text-shadow: 0 2px 0 rgba(0, 0, 0, 0.8), 0 0 22px currentColor;
-}
-
-/* ---------------------------------------------------------------- the regulars: portraits, black and white */
-.lab [data-regular='marcus'] { --lab-portrait: url('./art/rival-marcus.webp'); }
-.lab [data-regular='priya'] { --lab-portrait: url('./art/rival-priya.webp'); }
-.lab [data-regular='dave'] { --lab-portrait: url('./art/rival-dave.webp'); }
-.lab [data-regular='theo'] { --lab-portrait: url('./art/rival-theo.webp'); }
-.lab [data-regular='nadia'] { --lab-portrait: url('./art/rival-nadia.webp'); }
-.lab [data-regular='kenji'] { --lab-portrait: url('./art/rival-kenji.webp'); }
-.lab [data-regular='jonah'] { --lab-portrait: url('./art/rival-jonah.webp'); }
-.lab [data-regular='felix'] { --lab-portrait: url('./art/rival-felix.webp'); }
-.lab [data-regular='gus'] { --lab-portrait: url('./art/rival-gus.webp'); }
-.lab .lx-av[data-regular],
-.lab .rv-portrait .lx-av[data-regular],
-.lab .duel-root .pp .pp-avatar[data-regular],
-.lab .duel-root .pp.is-turn .pp-avatar[data-regular] {
-  background: var(--lab-portrait) center / cover no-repeat, #d9d6cf !important;
-  color: transparent !important;
-  filter: grayscale(1) contrast(1.05) brightness(1.15);
-}
-.lab .pp-avatar[data-regular] .pp-ini {
-  display: none;
 }
 
 @media (prefers-reduced-motion: reduce) {

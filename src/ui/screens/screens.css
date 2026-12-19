@@ -1544,6 +1544,14 @@ i.k-monster,
   font-size: 12.5px;
   color: var(--muted);
 }
+.io-legal {
+  margin-top: 8px;
+  padding: 8px 12px;
+  border-radius: 10px;
+  font: 600 13px/1.4 var(--font);
+}
+.io-legal.good { color: #8fe0a6; background: rgba(60, 180, 100, 0.12); }
+.io-legal.bad { color: #ff9b8f; background: rgba(220, 70, 60, 0.12); }
 .test-hand {
   display: flex;
   justify-content: center;

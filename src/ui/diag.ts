@@ -300,7 +300,7 @@ export function buildReport(note: string): Report {
   try {
     for (let i = 0; i < localStorage.length; i++) {
       const k = localStorage.key(i);
-      if (k && /^edison\.(duel|locals|events|tournament|friendsLocals|circuit\.season)\.active\.v1$|^edison\.(draft|circuit\.season)\.v1$/.test(k)) progress[k] = true;
+      if (k && /^edison\.(duel|friendsLocals)\.active\.v1$/.test(k)) progress[k] = true;
     }
   } catch {
     /* ignore */

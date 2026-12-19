@@ -1,34 +1,25 @@
-// "Duel vs AI" setup screen, and the "Watch AI vs AI" exhibition setup.
-import { recordRivalMatch, regularById } from '../../locals';
+// "Duel vs AI": the one-tap quick duel from Home (your last deck against a random deck), the setup screen for
+// choosing decks, difficulty and format, and the match itself with Rematch / New opponent.
 import type { Difficulty } from '../../ai/ai';
 import { PREMADE_DECKS } from '../../decks';
 import type { DuelSide } from '../duel/api';
 import { getSettings, loadJSON, saveJSON } from '../settings';
-import { ctaButton, deckArt, deckCarousel, deckGroups, deckShelf, linkButton, lobbySection, newPersona, opponentEditor, randomAvatar, stickyBar, type PersonaState } from './components';
+import { ctaButton, deckArt, deckCarousel, deckGroups, deckShelf, linkButton, lobbySection, newPersona, opponentEditor, stickyBar, type PersonaState } from './components';
 import { confirmDialog, h, icon, segmented, toast } from './dom';
 import { SLEEVES } from './ext';
-import { rewardForDuel } from '../../collection';
 import { runMatch, setupFromSaved, type MatchSetup } from './match';
 import { clearActiveDuel, loadActiveDuel } from '../duel/resume';
-import { announceReward } from './rewards';
 import { frame, go, scrollToTop, type Screen } from './nav';
 import { showResults } from './results';
 import { allDeckInfos, premadeInfo, recordMatch, resolveDeck, toDeckList, type DeckInfo } from './store';
-// Events agent: optional Ranked switch (Constructed rating).
-import { aiRating, recordConstructedResult, signed } from '../../events/ratings';
-import { iosRow } from './components';
-import { toggle } from './dom';
 
 const SETUP_KEY = 'edison.duelSetup.v1';
-const EXHIBITION_KEY = 'edison.exhibition.v1';
 
 interface DuelSetupState {
   myDeck: string | null;
   oppDeck: string | null; // null = random
   persona: PersonaState;
   bestOf: 1 | 3;
-  /** Ranked: the result updates your Constructed rating (default Casual). */
-  ranked?: boolean;
 }
 
 const TIER_W: Record<number, number> = { 1: 5, 2: 3, 3: 1.5 };
@@ -79,7 +70,6 @@ export function duelSetupScreen(params: Record<string, string> = {}): Screen {
     oppDeck: saved.oppDeck && decks.some((d) => d.key === saved.oppDeck) ? saved.oppDeck : null,
     persona: saved.persona?.name ? { ...saved.persona, difficulty: saved.persona.difficulty ?? s.defaultDifficulty } : newPersona(s.defaultDifficulty),
     bestOf: saved.bestOf === 3 ? 3 : 1,
-    ranked: saved.ranked === true,
   };
   const persist = () => saveJSON(SETUP_KEY, st);
   let step: 1 | 2 = 1;
@@ -164,7 +154,6 @@ export function duelSetupScreen(params: Record<string, string> = {}): Screen {
       matchup,
       lobbySection('Opponent deck', null, deckShelf(decks, st.oppDeck, (d) => ((st.oppDeck = d?.key ?? null), changed()), { random: true, label: 'Opponent deck' })),
       h('div', { class: 'lob-group opp-group' }, opponentEditor(st.persona, changed, { hideDifficulty: true })),
-      h('div', { class: 'lob-group' }, iosRow('Ranked', 'Counts toward your Constructed rating', toggle(!!st.ranked, (v) => ((st.ranked = v), changed()), 'Ranked'))),
       stickyBar(
         h(
           'div',
@@ -218,7 +207,7 @@ export function duelSetupScreen(params: Record<string, string> = {}): Screen {
     if (!(await confirmDeckProblems(mine))) return;
     const opp = deckFromKey(st.oppDeck) ?? randomPremade();
     if (!opp) return toast('No opponent decks are available yet.', 'error');
-    await playVsAI(mine, opp, { ...st.persona }, st.bestOf, !!st.ranked);
+    await playVsAI(mine, opp, { ...st.persona }, st.bestOf);
   }
 
   const el = frame('Duel vs AI', { cls: 'lobby-screen duel-flow', compact: true, backTo: () => (step === 2 ? show(1) : go('title')), backLabel: 'Play' }, steps, stage);
@@ -239,18 +228,39 @@ interface VsAIMeta {
   opp: string;
   oppName: string;
   persona: PersonaState;
-  ranked: boolean;
-  /** A challenge to one of the regulars (Rivals): the match counts on your record against them. */
-  rivalId?: string;
+  /** The opponent deck was picked at random: "New opponent" picks another. */
+  randomOpp?: boolean;
 }
 
-export async function playVsAI(mine: DeckInfo, opp: DeckInfo, persona: PersonaState, bestOf: 1 | 3, ranked = false, rivalId?: string) {
+/** The deck you last played (or chose), if it still exists. */
+export function lastDeck(): DeckInfo | null {
+  const saved = loadJSON<Partial<DuelSetupState>>(SETUP_KEY, {});
+  return deckFromKey(saved.myDeck ?? null);
+}
+
+/**
+ * Home's Duel button: straight into a duel with your last deck against a random deck and a new opponent, at your
+ * last difficulty and format. With no deck chosen yet you get a random meta deck too.
+ */
+export async function quickDuel() {
+  const saved = loadJSON<Partial<DuelSetupState>>(SETUP_KEY, {});
+  // First time (no deck yet): a random meta deck, so the very first duel is one click too.
+  const mine = deckFromKey(saved.myDeck ?? null) ?? randomPremade();
+  if (!mine) return go('duel');
+  if (!(await confirmDeckProblems(mine))) return;
+  const opp = randomPremade(mine.ref.kind === 'premade' ? mine.ref.id : undefined);
+  if (!opp) return go('duel');
+  const persona = newPersona(saved.persona?.difficulty ?? getSettings().defaultDifficulty);
+  await playVsAI(mine, opp, persona, saved.bestOf === 3 ? 3 : 1, true);
+}
+
+export async function playVsAI(mine: DeckInfo, opp: DeckInfo, persona: PersonaState, bestOf: 1 | 3, randomOpp = false) {
   const s = getSettings();
   const sides: [DuelSide, DuelSide] = [
     { name: s.playerName, deck: toDeckList(mine), avatar: s.avatar, sleeve: s.sleeve, control: 'human', title: mine.name },
     { name: persona.name, deck: toDeckList(opp), avatar: persona.avatar, sleeve: randomSleeve(), control: persona.difficulty, title: opp.name },
   ];
-  const meta: VsAIMeta = { mine: mine.key, mineName: mine.name, opp: opp.key, oppName: opp.name, persona: { ...persona }, ranked, rivalId };
+  const meta: VsAIMeta = { mine: mine.key, mineName: mine.name, opp: opp.key, oppName: opp.name, persona: { ...persona }, randomOpp };
   const setup: MatchSetup = {
     sides,
     bestOf,
@@ -276,106 +286,37 @@ export function resumeVsAI(): boolean {
 
 async function playVsAISetup(setup: MatchSetup) {
   const m = setup.resume!.meta as unknown as VsAIMeta;
-  const { persona, ranked } = m;
+  const { persona } = m;
   const bestOf = setup.bestOf;
   const outcome = await runMatch(setup);
   const res = outcome.result === 'a' ? 'W' : outcome.result === 'b' ? 'L' : 'D';
   const wa = outcome.games.filter((g) => g.winner === 0).length;
   const wb = outcome.games.filter((g) => g.winner === 1).length;
-  recordMatch({ date: Date.now(), deckName: m.mineName, oppName: persona.name, oppDeck: m.oppName, result: res, score: `${wa}-${wb}`, context: m.rivalId ? 'Rival match' : ranked ? 'Duel vs AI · Ranked' : 'Duel vs AI' });
-  const rival = regularById(m.rivalId);
-  const rated = ranked ? recordConstructedResult(aiRating(persona.difficulty, rival?.skill ?? 0), res) : null;
-  if (rival) recordRivalMatch(rival.id, { at: Date.now(), result: res, score: `${wa}-${wb}`, myDeck: m.mineName, theirDeck: m.oppName, where: 'a challenge' });
+  recordMatch({ date: Date.now(), deckName: m.mineName, oppName: persona.name, oppDeck: m.oppName, result: res, score: `${wa}-${wb}`, context: 'Duel vs AI' });
+  // the deck you just played is the one Home's Duel button uses next
+  saveJSON(SETUP_KEY, { ...loadJSON<Partial<DuelSetupState>>(SETUP_KEY, {}), myDeck: m.mine });
+  const mine = () => deckFromKey(m.mine);
   const rematch = () => {
-    const mine = deckFromKey(m.mine);
-    const opp = deckFromKey(m.opp);
-    if (mine && opp) void playVsAI(mine, opp, persona, bestOf, ranked, m.rivalId);
-    else go(rival ? 'rivals' : 'duel');
+    const a = mine();
+    const b = deckFromKey(m.opp);
+    if (a && b) void playVsAI(a, b, persona, bestOf, m.randomOpp);
+    else go('duel');
+  };
+  const nextOpponent = () => {
+    const a = mine();
+    const b = randomPremade(m.opp.startsWith('premade:') ? m.opp.slice(8) : undefined);
+    if (a && b) void playVsAI(a, b, newPersona(persona.difficulty), bestOf, true);
+    else go('duel');
   };
   showResults({
     setup,
     outcome,
     human: 0,
-    context: `${rival ? `Rival match · ${rival.name}` : `Duel vs AI · ${persona.difficulty[0].toUpperCase() + persona.difficulty.slice(1)}`}${rated ? ` · Ranked · Rating ${rated.after} (${signed(rated.delta)})` : ''}`,
+    context: `Duel vs AI · ${persona.difficulty[0].toUpperCase() + persona.difficulty.slice(1)}`,
     actions: [
       { label: 'Rematch', variant: 'primary', icon: 'refresh', onClick: rematch },
-      rival ? { label: 'Rivals', icon: 'user', onClick: () => go('rivals') } : { label: 'New duel', icon: 'swords', onClick: () => go('duel') },
+      { label: 'New opponent', icon: 'dice', onClick: nextOpponent },
       { label: 'Home', icon: 'home', onClick: () => go('title') },
     ],
   });
-  announceReward(rewardForDuel({ won: res === 'W', mode: bestOf > 1 ? 'match' : 'duel' }));
 }
-
-// ------------------------------------------------------------------ exhibition
-
-interface ExhibitionSide {
-  deck: string | null;
-  persona: PersonaState;
-}
-
-export function exhibitionScreen(): Screen {
-  const saved = loadJSON<{ a?: ExhibitionSide; b?: ExhibitionSide; bestOf?: 1 | 3 }>(EXHIBITION_KEY, {});
-  const decks = allDeckInfos();
-  const mk = (x?: ExhibitionSide): ExhibitionSide => ({
-    deck: x?.deck && decks.some((d) => d.key === x.deck) ? x.deck : null,
-    persona: x?.persona?.name ? x.persona : newPersona('normal'),
-  });
-  const st = { a: mk(saved.a), b: mk(saved.b), bestOf: (saved.bestOf === 3 ? 3 : 1) as 1 | 3 };
-  while (st.b.persona.avatar === st.a.persona.avatar) st.b.persona.avatar = randomAvatar();
-  const persist = () => saveJSON(EXHIBITION_KEY, st);
-
-  const side = (x: ExhibitionSide, label: string) => [
-    lobbySection(label, null, h('div', { class: 'lob-group' }, opponentEditor(x.persona, persist, { nameLabel: `${label} name` }))),
-    deckShelf(decks, x.deck, (d) => ((x.deck = d?.key ?? null), persist()), { random: true, label: `${label} deck` }),
-  ];
-
-  async function start() {
-    const a = deckFromKey(st.a.deck) ?? randomPremade();
-    const b = deckFromKey(st.b.deck) ?? randomPremade(a?.ref.id);
-    if (!a || !b) return toast('No decks are available yet.', 'error');
-    await watch(a, b);
-  }
-
-  async function watch(a: DeckInfo, b: DeckInfo) {
-    const sides: [DuelSide, DuelSide] = [
-      { name: st.a.persona.name, deck: toDeckList(a), avatar: st.a.persona.avatar, sleeve: randomSleeve(), control: st.a.persona.difficulty as Difficulty, title: a.name },
-      { name: st.b.persona.name, deck: toDeckList(b), avatar: st.b.persona.avatar, sleeve: randomSleeve(), control: st.b.persona.difficulty as Difficulty, title: b.name },
-    ];
-    const setup: MatchSetup = { sides, bestOf: st.bestOf, caption: `Exhibition match` };
-    const outcome = await runMatch(setup);
-    showResults({
-      setup,
-      outcome,
-      human: null,
-      context: 'Exhibition match',
-      actions: [
-        { label: 'Watch again', variant: 'primary', icon: 'refresh', onClick: () => void watch(a, b) },
-        { label: 'New match', icon: 'eye', onClick: () => go('exhibition') },
-        { label: 'Home', icon: 'home', onClick: () => go('title') },
-      ],
-    });
-  }
-
-  const el = frame(
-    'Watch AI vs AI',
-    { subtitle: 'Spectate an exhibition between two AI duelists', cls: 'lobby-screen', backTo: () => go('title'), backLabel: 'Play' },
-    side(st.a, 'Duelist A'),
-    side(st.b, 'Duelist B'),
-    lobbySection(
-      'Format',
-      null,
-      segmented<1 | 3>(
-        [
-          { value: 1, label: 'Single game' },
-          { value: 3, label: 'Best of 3' },
-        ],
-        st.bestOf,
-        (v) => ((st.bestOf = v), persist()),
-        'Match format',
-      ),
-    ),
-    stickyBar(h('div', { class: 'lob-bar-sum' }, icon('eye'), h('span', null, ' You spectate — the duel plays itself.')), ctaButton('Start exhibition', () => void start(), 'play')),
-  );
-  return { el };
-}
-

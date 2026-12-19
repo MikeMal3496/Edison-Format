@@ -9,7 +9,6 @@ import { applyPlaymat, playmatById } from '../theme/playmats';
 import { sleeveById } from '../theme/sleeves';
 import { binderById } from '../theme/binders';
 import { sleevePreview } from './ext';
-import { packsDraftSettingsGroup } from './draftSetup';
 import { confirmDialog, h, icon, segmented, toast, toggle } from './dom';
 import { frame, go, type Screen } from './nav';
 import { getProfile, resetAllData } from './store';
@@ -40,7 +39,6 @@ export function settingsScreen(): Screen {
       iosNav('How to Play & Banlist', () => go('rules'), { icon: 'book' }),
       iosNav('Rules updates', () => openRulesNotes(), { icon: 'scroll' }),
     ]),
-    packsDraftSettingsGroup(),
     iosGroup(
       'Gameplay',
       [

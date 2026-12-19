@@ -18,11 +18,10 @@
 //
 // Every change bumps `rev`, is saved (`save`) and sent to every connected player as a `tview`.
 // DOM-free: scripts/tourney-test.ts runs it in Node.
-import { computeStandings, finalPlacements, nextTopRound, pairSwissRound, seedTopCut, topCutSeeds } from '../locals/swiss';
-import { rand, shuffleIn } from '../locals/rng';
-import { swissRoundsFor } from '../locals/shops';
-import type { LocalsMatch } from '../locals/types';
-import type { GameResult } from '../tournament/types';
+import { computeStandings, finalPlacements, nextTopRound, pairSwissRound, seedTopCut, swissRoundsFor, topCutSeeds } from '../swiss/swiss';
+import { rand, shuffleIn } from '../swiss/rng';
+import type { SwissMatch as LocalsMatch } from '../swiss/types';
+import type { GameResult } from '../swiss/types';
 import { NetHub } from './hub';
 import { PROTOCOL_VERSION, type Msg, type NetPlayer, type WireDeck } from './protocol';
 import type { NetStatus } from './session';
@@ -741,30 +740,11 @@ function scoreLine(v: Verdict) {
   return `${a}–${b}`;
 }
 
-// ------------------------------------------------------------------ prizes (each phone grants its own)
-
-/** Modest, below Locals Night: a night with friends, not a store event. */
-export const FRIENDS_PRIZES = {
-  first: { packs: 3, coins: 150 },
-  second: { packs: 2, coins: 100 },
-  top4: { packs: 1, coins: 75 },
-  participation: { packs: 0, coins: 50 },
-};
+// ------------------------------------------------------------------ placings
 
 export function placeIn(v: Pick<TView, 'placements' | 'players' | 'rounds'>, id: string): number {
   const order = v.placements ?? computeStandings({ entrants: v.players as any[], rounds: v.rounds as LocalsMatch[][] }).map((x) => x.id);
   return order.indexOf(id) + 1;
-}
-
-export function friendsPrizesFor(v: TView, id: string): { reason: string; packs: number; coins: number }[] {
-  const place = placeIn(v, id);
-  const n = v.players.length;
-  const lines: { reason: string; packs: number; coins: number }[] = [];
-  if (place === 1) lines.push({ reason: 'Friends Locals · 1st place', ...FRIENDS_PRIZES.first });
-  else if (place === 2) lines.push({ reason: 'Friends Locals · 2nd place', ...FRIENDS_PRIZES.second });
-  else if (place <= 4 && n >= 6) lines.push({ reason: 'Friends Locals · Top 4', ...FRIENDS_PRIZES.top4 });
-  lines.push({ reason: 'Friends Locals · Participation', ...FRIENDS_PRIZES.participation });
-  return lines;
 }
 
 /** Standings of a view (or the host state). */

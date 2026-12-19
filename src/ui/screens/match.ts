@@ -4,8 +4,8 @@
 // is on in Settings) and AI players side by a deterministic heuristic (decks/siding.ts).
 import { aiSideDeck, cloneDeck, sideDiff, type DeckIds } from '../../decks/siding';
 import type { PlayerId } from '../../engine/types';
-import { matchOutcome } from '../../tournament/simulate';
-import type { GameResult } from '../../tournament/types';
+import { matchOutcome } from '../../swiss/swiss';
+import type { GameResult } from '../../swiss/types';
 import type { DuelResult, DuelSide } from '../duel/api';
 import { startDuel } from '../duel/duelScreen';
 import {

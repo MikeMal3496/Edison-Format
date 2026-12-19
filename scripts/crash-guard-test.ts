@@ -29,10 +29,7 @@ import { PREMADE_DECKS, buildDeckList } from '../src/decks';
 import { Game, GameOver, MAX_TURN_WORK, RUNAWAY_REASON } from '../src/engine/game';
 import { clearRestoring, markRestoring, restoreInterrupted, type SavedDuel } from '../src/ui/duel/resume';
 import { beginRisky, bootGuard, endRisky, interruptedStep, risky } from '../src/ui/crashGuard';
-import { KEYS } from '../src/events/storage';
-import { advance, createEvent, finishRound, loadActiveEvent, pendingHumanMatch, reportScore, saveEvent, validateEvent, type EventRun } from '../src/events';
-import { bracketPairs } from '../src/locals/swiss';
-import { snapshot } from '../src/locals/meta';
+import { bracketPairs } from '../src/swiss/swiss';
 
 let passed = 0;
 const failures: string[] = [];
@@ -80,7 +77,7 @@ console.error = () => {};
   // ---------------------------------------------------------------- 2. saved duel restore guard
   {
     store.clear();
-    const duel = (key: string, index: number, seed: number) => ({ v: 1, tag: { kind: 'events', key, route: 'events' }, savedAt: 0, setup: {} as any, games: [], game: { index, seed, first: 'coin', skipFirstDraw: false, caption: '', log: [], turn: 3 } }) as unknown as SavedDuel;
+    const duel = (key: string, index: number, seed: number) => ({ v: 1, tag: { kind: 'vsai', key, route: 'duel' }, savedAt: 0, setup: {} as any, games: [], game: { index, seed, first: 'coin', skipFirstDraw: false, caption: '', log: [], turn: 3 } }) as unknown as SavedDuel;
     const d = duel('events:e1:s3-4', 1, 1234);
     check(!restoreInterrupted(d), 'no mark: the restore runs');
     markRestoring(d);
@@ -113,45 +110,9 @@ console.error = () => {};
     check(interruptedStep('events:e1') === null, 'a step that throws (not a crash) is unmarked too');
   }
 
-  // ---------------------------------------------------------------- 4. saved events
+  // ---------------------------------------------------------------- 4. tournament brackets
   {
     store.clear();
-    const human = { name: 'You', avatar: 'avatar-1', sleeve: 'classic-red', deck: snapshot(PREMADE_DECKS[0]) };
-    const r = createEvent({ kind: 'sjc', size: 128, human, sleeves: ['classic-red'], avatars: ['avatar-2'], seed: 5 });
-    check(validateEvent(r) === null, `a new event is sound (${validateEvent(r)})`);
-    // play into the middle of the Swiss and into the top cut: still sound
-    for (let guard = 0; guard < 40 && r.phase !== 'top'; guard++) {
-      if (pendingHumanMatch(r)) reportScore(r, 2, 0);
-      finishRound(r);
-      advance(r);
-    }
-    check(r.phase === 'top' && validateEvent(r) === null, `an event in its top cut is sound (${validateEvent(r)})`);
-    const clone = (): EventRun => JSON.parse(JSON.stringify(r));
-    const bad: [string, (x: EventRun) => void][] = [
-      ['a cut of 0', (x) => (x.topCut = 0)],
-      ['a cut of 12', (x) => (x.topCut = 12)],
-      ['a huge cut', (x) => (x.topCut = 2 ** 30)],
-      ['a missing player list', (x) => ((x as any).entrants = null)],
-      ['the player not in the event', (x) => (x.humanId = 'nobody')],
-      ['a match with an unknown player', (x) => (x.rounds[0][0].a = 'ghost')],
-      ['an empty round', (x) => x.rounds.push([])],
-      ['too many Swiss rounds', (x) => (x.swissRounds = x.rounds.length - 1)],
-      ['top cut phase without a bracket', (x) => (x.top = [])],
-      ['an unknown step', (x) => ((x as any).step = 'lunch')],
-      ['a broken clock', (x) => ((x as any).roundStartedAt = null)],
-    ];
-    for (const [what, f] of bad) {
-      const x = clone();
-      f(x);
-      check(validateEvent(x) !== null, `damaged save caught: ${what}`);
-    }
-    // an older save without `revealed` loads and is sound
-    const old = clone() as any;
-    delete old.revealed;
-    localStorage.setItem(KEYS.activeEvent, JSON.stringify(old));
-    const loaded = loadActiveEvent();
-    check(!!loaded && Array.isArray(loaded.revealed) && validateEvent(loaded) === null, 'an older save without the revealed list loads');
-    saveEvent(r);
     // bracketPairs: a damaged cut must throw at once, never spin
     for (const n of [0, 1, 3, 12, 2048, NaN, Infinity]) {
       let threw = false;

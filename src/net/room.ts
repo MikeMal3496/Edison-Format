@@ -17,8 +17,8 @@
 import { GameOver } from '../engine/game';
 import type { Decision } from '../engine/replay';
 import type { PlayerId } from '../engine/types';
-import { matchOutcome } from '../tournament/simulate';
-import type { GameResult } from '../tournament/types';
+import { matchOutcome } from '../swiss/swiss';
+import type { GameResult } from '../swiss/types';
 import { PROTOCOL_VERSION, cleanName, gameSeed, roomPeerId, type GameEnd, type LobbyState, type MatchStart, type Msg, type NetPlayer, type WireDeck } from './protocol';
 import { RemoteController } from './remote';
 import { NetSession, type NetStatus } from './session';

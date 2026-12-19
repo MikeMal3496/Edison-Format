@@ -28,10 +28,11 @@ export function animationSpeedRow() {
 export function responsePromptsRow() {
   return iosRow(
     'Response prompts',
-    'Smart asks only when you have a relevant card. Always stops at every chance to respond.',
-    segmented<'smart' | 'always'>(
+    'Auto asks when you have a card worth using. Fewer asks only when the opponent acts or your card triggers. Always stops at every chance.',
+    segmented<'smart' | 'always' | 'fewer'>(
       [
-        { value: 'smart', label: 'Smart' },
+        { value: 'fewer', label: 'Fewer' },
+        { value: 'smart', label: 'Auto' },
         { value: 'always', label: 'Always' },
       ],
       getSettings().responsePrompts,

@@ -39,7 +39,7 @@ import { opponentMat } from '../theme/playmats';
 import { ctaButton, deckShelf, iosGroup, iosRow, lobbySection, stickyBar } from './components';
 import { button, h, icon, segmented, toast, type Child } from './dom';
 import { applyPlaymat } from './ext';
-import { avatar } from './locals';
+import { avatar } from './components';
 import { frame, go, lockNav, scrollToTop, type Screen } from './nav';
 import { allDeckInfos, toDeckList, type DeckInfo } from './store';
 import { artInto } from './components';

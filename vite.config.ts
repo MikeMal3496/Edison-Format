@@ -62,25 +62,6 @@ function noCardCopies(): Plugin {
   };
 }
 
-/**
- * The Lab's painted backdrops (src/lab/art) belong to the Lab only. The other builds drop src/lab's code, but
- * Vite still copies the image files it saw there into the output, unreferenced. Remove them, so the normal app
- * never ships them.
- */
-function noLabArt(): Plugin {
-  return {
-    name: 'edison-no-lab-art',
-    apply: 'build',
-    generateBundle(_, bundle) {
-      for (const [file, out] of Object.entries(bundle)) {
-        if (out.type !== 'asset') continue;
-        const from = [...(out.originalFileNames ?? []), out.originalFileName ?? ''];
-        if (from.some((f) => f.replace(/\\/g, '/').includes('src/lab/art/'))) delete bundle[file];
-      }
-    },
-  };
-}
-
 export default defineConfig(({ mode }) => ({
   base: './',
   // __LAB__ is a build-time constant: the normal build drops every `if (__LAB__)` branch and never loads src/lab
@@ -91,7 +72,7 @@ export default defineConfig(({ mode }) => ({
     __LAB__: JSON.stringify(mode === 'lab'),
     __CARD_IMG_BASE__: JSON.stringify(mode === 'single' ? '' : mode === 'lab' ? '../cards/' : './cards/'),
   },
-  plugins: mode === 'single' ? [noLabArt(), noCardCopies(), viteSingleFile()] : mode === 'lab' ? [versionFile(), labBuild(), noCardCopies()] : [versionFile(), noLabArt()],
+  plugins: mode === 'single' ? [noCardCopies(), viteSingleFile()] : mode === 'lab' ? [versionFile(), labBuild(), noCardCopies()] : [versionFile()],
   build: {
     outDir: mode === 'single' ? 'dist-single' : mode === 'lab' ? 'dist/lab' : 'dist',
     target: 'es2020',

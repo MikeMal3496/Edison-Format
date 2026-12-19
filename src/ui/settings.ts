@@ -22,7 +22,8 @@ export interface Settings {
   /** Background music: menu, duel and pinch tracks (built-in CC0 recordings or the player's own files). */
   music: boolean;
   /** When to stop and ask the player to respond: smart = only when it is likely relevant. */
-  responsePrompts: 'smart' | 'always';
+  /** smart: shown as Auto. fewer: only answers to the opponent and your own triggers. */
+  responsePrompts: 'smart' | 'always' | 'fewer';
   defaultDifficulty: Difficulty;
   /** Player going first skips the first draw (Edison-era rule). */
   skipFirstDraw: boolean;
@@ -69,7 +70,35 @@ const MUSIC_ON_KEY = 'edison.settings.musicOn.v1';
 const EDISON_DRAW_KEY = 'edison.settings.firstDraw.v1';
 /** Storage the app no longer uses: the old card picture lookups (pictures are now known at build time) and their
  *  setting's one-time switch. Removed once, to give the space back. */
-const STALE_KEYS = ['edison.officialArt.v1', 'edison.officialArt.v2', 'edison.officialArt.miss.v2', 'edison.settings.artOn.v1'];
+const STALE_KEYS = [
+  'edison.officialArt.v1',
+  'edison.officialArt.v2',
+  'edison.officialArt.miss.v2',
+  'edison.settings.artOn.v1',
+  // saves of the modes this build removed (Collection, Shop, Draft, Events and Circuit, Locals Night, Tournament,
+  // Invitational, Rivals)
+  'edison.circuit.archive.v1',
+  'edison.circuit.season.v1',
+  'edison.collection.v1',
+  'edison.draft.v1',
+  'edison.events.active.v1',
+  'edison.events.form.v1',
+  'edison.events.history.v1',
+  'edison.invitational.active.v1',
+  'edison.invitational.deck.v1',
+  'edison.invitational.progress.v1',
+  'edison.locals.active.v1',
+  'edison.locals.history.v1',
+  'edison.locals.rivals.v1',
+  'edison.market.v1',
+  'edison.mats.unlocked.v1',
+  'edison.packs.seenGrant.v1',
+  'edison.packs.selected.v1',
+  'edison.pendingPrizes.v1',
+  'edison.ratings.v1',
+  'edison.shop.shows.v1',
+  'edison.tournament.active.v1',
+];
 let current: Settings | null = null;
 const listeners = new Set<(s: Settings) => void>();
 

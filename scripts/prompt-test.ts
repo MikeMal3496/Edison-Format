@@ -9,7 +9,7 @@ import { Ctx } from '../src/engine/ctx';
 import { Game } from '../src/engine/game';
 import type { Location, Phase, PlayerId } from '../src/engine/types';
 import { AIController } from '../src/ai/ai';
-import { smartPrompt } from '../src/ui/duel/promptRules';
+import { fewerPrompt, smartPrompt } from '../src/ui/duel/promptRules';
 
 let pass = 0;
 let fail = 0;
@@ -142,6 +142,36 @@ console.log('Smart prompts: right after the opponent summons');
   g.recentEvents = [{ type: 'summoned', card: m, player: 1 } as any];
   const r = asked(g, 'response');
   check(r.legal && !r.asked, 'a Set Threatening Roar does not interrupt every summon');
+}
+
+console.log('Fewer prompts: only answers to the opponent and your own triggers');
+{
+  const { g, place } = setup(0, 'standby');
+  place(0, 'Book of Moon', 'hand');
+  place(1, 'Dark Armed Dragon', 'mzone');
+  const options = g.getActivations(0, { open: false, window: 'phase' });
+  check(options.length > 0 && !fewerPrompt(g, 0, { kind: 'phase', options, prompt: '' }), 'Fewer: no Standby Phase stop for a Quick-Play in hand (Auto asks)');
+}
+{
+  const { g, place } = setup(1, 'main1');
+  place(0, 'Book of Moon', 'szone', false);
+  const mine = place(0, 'Mystical Space Typhoon', 'szone', false);
+  const theirs = place(1, 'Heavy Storm', 'szone', true);
+  const options = g.getActivations(0, { open: false, window: 'chain' });
+  g.chain = [{ player: 1, card: theirs } as any];
+  check(options.length > 0 && fewerPrompt(g, 0, { kind: 'chain', options, prompt: '' }), "Fewer: asked to chain to the opponent's Heavy Storm");
+  g.chain = [{ player: 0, card: mine } as any];
+  check(!fewerPrompt(g, 0, { kind: 'chain', options, prompt: '' }), 'Fewer: not asked to chain onto your own card');
+  g.chain = [];
+}
+{
+  const { g, place } = setup(1, 'battle');
+  place(0, 'Sakuretsu Armor', 'szone', false);
+  const atk = place(1, 'Dark Armed Dragon', 'mzone');
+  const options = g.getActivations(0, { open: false, window: 'attack' });
+  g.battle = { attacker: atk } as any;
+  check(fewerPrompt(g, 0, { kind: 'attack', options: options.length ? options : ([{ card: atk, effect: {} }] as any), prompt: '' }), 'Fewer: asked when the opponent attacks');
+  check(!fewerPrompt(g, 0, { kind: 'attack', options: [], prompt: '' }), 'Fewer: nothing playable, nothing asked');
 }
 
 console.log(`\n${pass} passed, ${fail} failed`);

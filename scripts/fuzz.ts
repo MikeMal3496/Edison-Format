@@ -28,9 +28,8 @@ import { cpus } from 'node:os';
 import { fileURLToPath } from 'node:url';
 import { AIController, aiDebug, type Difficulty } from '../src/ai/ai';
 import { findCard } from '../src/cards';
-import { playableSet } from '../src/collection/catalog';
 import { PREMADE_DECKS, buildDeckList } from '../src/decks';
-import { draftPool } from '../src/draft/cards';
+import { allCards } from '../src/cards';
 import type { CardData, CardInstance } from '../src/engine/card';
 import type { Action, Activation, ConfirmRequest, OptionRequest, PlayerController, ResponseRequest, SelectRequest } from '../src/engine/controller';
 import { Game, GameOver, type DeckList } from '../src/engine/game';
@@ -60,7 +59,15 @@ const DECISION_CAP = 3000;
 /** Animation events in one turn before the turn counts as runaway (a loop that asks nothing). */
 const ANIM_CAP = 40000;
 
-export const DRAFT_CODES = ['TDGS', 'CSOC', 'GLAS', 'PTDN', 'LODT', 'CRMS', 'RGBT', 'ANPR', 'SOVR', 'ABPF', 'HA01'];
+// Random-deck pools: 'POOL' is every card; the others are fixed slices of it, about a booster set's size each
+// (like a set-limited deck), so random games cover different corners of the card pool.
+const DRAFT_CODES = ['S0', 'S1', 'S2', 'S3', 'S4', 'S5', 'S6', 'S7', 'S8', 'S9', 'S10'];
+function poolCards(code: string): CardData[] {
+  const all = allCards();
+  if (code === 'POOL') return all;
+  const k = Number(code.slice(1));
+  return all.filter((_, i) => i % DRAFT_CODES.length === k);
+}
 
 // ------------------------------------------------------------------ job generation
 
@@ -84,8 +91,7 @@ function hash(n: number) {
 }
 
 function randomSetDeck(code: string, rng: Rng): { list: DeckList; names: string[] } {
-  const set = playableSet(code);
-  const cards = code === 'POOL' ? draftPool() : (set?.playable ?? []).map((n) => findCard(n)).filter((c): c is CardData => !!c && !c.isToken);
+  const cards = poolCards(code);
   const isExtra = (c: CardData) => !!(c.mtypes?.includes('fusion') || c.mtypes?.includes('synchro'));
   const mains = cards.filter((c) => !isExtra(c));
   const extras = cards.filter(isExtra);

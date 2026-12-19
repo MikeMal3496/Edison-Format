@@ -3,13 +3,11 @@ import { h, icon, ICONS } from './dom';
 import { go, parseHash } from './nav';
 import { haptic } from '../haptics';
 
-// Five tabs, one area each. Settings and Profile open from the corner of the Play tab, which stays lit on them.
+// Three tabs: play, build, look up. Settings opens from the corner of the Play tab, which stays lit on it.
 const TABS: { route: string; label: string; icon: keyof typeof ICONS; match: string[] }[] = [
-  { route: 'title', label: 'Play', icon: 'swords', match: ['title', '', 'play', 'duel', 'rivals', 'exhibition', 'friend', 'friend-locals', 'profile', 'settings', 'customize', 'rules', 'guide'] },
-  { route: 'events', label: 'Events', icon: 'trophy', match: ['events', 'locals', 'tournament'] },
-  { route: 'draft', label: 'Draft', icon: 'cards', match: ['draft'] },
-  { route: 'collection', label: 'Collection', icon: 'store', match: ['collection', 'packs', 'binder', 'shop', 'trade'] },
-  { route: 'deck-builder', label: 'Decks', icon: 'edit', match: ['deck-builder', 'database'] },
+  { route: 'title', label: 'Play', icon: 'swords', match: ['title', '', 'play', 'duel', 'friend', 'friend-locals', 'settings', 'customize'] },
+  { route: 'deck-builder', label: 'Decks', icon: 'edit', match: ['deck-builder'] },
+  { route: 'database', label: 'Cards', icon: 'cards', match: ['database', 'rules', 'guide'] },
 ];
 
 export function mountTabBar() {

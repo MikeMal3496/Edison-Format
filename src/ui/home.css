@@ -268,7 +268,7 @@
   bottom: 0;
   z-index: 90;
   display: grid;
-  grid-template-columns: repeat(5, 1fr);
+  grid-template-columns: repeat(3, 1fr);
   padding: 6px max(8px, env(safe-area-inset-left, 0px)) calc(6px + env(safe-area-inset-bottom, 0px)) max(8px, env(safe-area-inset-right, 0px));
   border-top: 1px solid rgba(255, 255, 255, 0.07);
   background: rgba(14, 15, 18, 0.9) !important;

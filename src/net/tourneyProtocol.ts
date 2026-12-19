@@ -23,7 +23,7 @@
 // builds), so the tournament id (tourneyPeerId) stays the same.
 import type { Decision } from '../engine/replay';
 import type { PlayerId } from '../engine/types';
-import type { GameResult } from '../tournament/types';
+import type { GameResult } from '../swiss/types';
 import { NAME_MAX, PROTOCOL_VERSION, type GameEnd, type MatchStart, type NetPlayer, type WireDeck } from './protocol';
 
 /** Bump when the tournament messages change incompatibly. */
