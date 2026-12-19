@@ -242,10 +242,11 @@ export function lastDeck(): DeckInfo | null {
  * Home's Duel button: straight into a duel with your last deck against a random deck and a new opponent, at your
  * last difficulty and format. With no deck chosen yet you get a random meta deck too.
  */
-export async function quickDuel() {
+export async function quickDuel(deckKey?: string) {
   const saved = loadJSON<Partial<DuelSetupState>>(SETUP_KEY, {});
-  // First time (no deck yet): a random meta deck, so the very first duel is one click too.
-  const mine = deckFromKey(saved.myDeck ?? null) ?? randomPremade();
+  // `deckKey`: Home's "Play as" row. First time (no deck yet): a random meta deck, so the very first duel is one
+  // click too.
+  const mine = deckFromKey(deckKey ?? saved.myDeck ?? null) ?? randomPremade();
   if (!mine) return go('duel');
   if (!(await confirmDeckProblems(mine))) return;
   const opp = randomPremade(mine.ref.kind === 'premade' ? mine.ref.id : undefined);

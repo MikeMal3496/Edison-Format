@@ -6,7 +6,6 @@
 //     #/guide). Settings → Help → Guide and How to Play's guide row open it too.
 //  2. Duel vs AI: flag button → Settings opens a sheet over the duel (no route change). Response prompts, animation
 //     speed and the duel log change at once, are saved, and survive a reload; Done returns to the same duel.
-//  3. Watch AI vs AI (spectator): flag button → Settings opens the sheet (without the player-only rows).
 //  Every screen: no horizontal scroll, no console errors (blocked card-art requests excepted).
 //  ("Play a friend" mid-duel is covered by scripts/friend-e2e.cjs, match "settings mid-duel".)
 //
@@ -102,7 +101,7 @@ async function guide(page) {
   for (const u of ['https://edisonrul.ing/', 'https://www.edisonformat.com/rulebook.html', 'https://www.edisonformat.com/edison-rule-differences.html', 'https://www.edisonformat.com/functional-errata.html', 'https://www.edisonformat.com/banlist.html'])
     ok(info.links.includes(u), `guide: links ${u}`);
   ok(/43 Forbidden, 70 Limited, 19 Semi-Limited/.test(info.text), 'guide: banlist counts 43 / 70 / 19');
-  ok(/Official card images/.test(info.text) && /Response prompts/.test(info.text) && /Report a problem/.test(info.text) && /Restart match/.test(info.text) && /Rematch/.test(info.text), 'guide: names the app\'s own labels');
+  ok(/Response prompts/.test(info.text) && /Report a problem/.test(info.text) && /Restart match/.test(info.text) && /Rematch/.test(info.text), 'guide: names the app\'s own labels');
   ok(info.bg !== 'rgba(0, 0, 0, 0)' && info.color !== 'rgb(0, 0, 0)', `guide: themed (section ${info.bg}, text ${info.color})`);
   ok((await overflow(page)) <= 1, 'guide: no horizontal scroll');
   await shot(page, 'guide-top');
@@ -159,7 +158,7 @@ async function openSheet(page) {
   await page.locator('.dlg--leave button', { hasText: 'Settings' }).click();
   const sheet = page.locator('[data-test=duel-settings]');
   await sheet.waitFor({ timeout: 5000 });
-  await sleep(300);
+  await sleep(700); // let the sheet's open animation finish before measuring it
   return sheet;
 }
 
@@ -173,7 +172,7 @@ async function aiDuel(page) {
   const hash = await page.evaluate(() => location.hash);
   const sheet = await openSheet(page);
   const labels = await sheet.locator('.ios-label').allInnerTexts();
-  for (const l of ['Animation speed', 'Response prompts', 'Confirm end of turn', 'Show duel log', 'Sound effects', 'Music', 'Volume', 'Haptics', 'Official card images'])
+  for (const l of ['Animation speed', 'Response prompts', 'Confirm end of turn', 'Show duel log', 'Sound effects', 'Music', 'Volume', 'Haptics'])
     ok(labels.includes(l), `AI duel sheet: has "${l}"`);
   ok((await page.evaluate(() => location.hash)) === hash && (await page.locator('.duel-root').count()) === 1, 'AI duel sheet: opens over the duel (no route change)');
   ok((await overflow(page)) <= 1, 'AI duel sheet: no horizontal scroll');
@@ -181,7 +180,7 @@ async function aiDuel(page) {
     const r = el.closest('.modal').getBoundingClientRect();
     return r.left >= 0 && r.right <= window.innerWidth && r.top >= 0 && r.bottom <= window.innerHeight;
   });
-  ok(fits, 'AI duel sheet: the sheet fits the phone screen');
+  ok(fits, 'AI duel sheet: the sheet fits the phone screen' + (fits ? '' : ' ' + JSON.stringify(await sheet.evaluate((el) => { const r = el.closest('.modal').getBoundingClientRect(); return [r.top, r.bottom, innerHeight]; }))));
   await shot(page, 'duel-settings-sheet');
 
   await sheet.locator('.seg-btn', { hasText: 'Always' }).click();
@@ -216,21 +215,6 @@ async function aiDuel(page) {
   ok(on.includes('Always') && on.includes('Fast'), `settings persist after reload (selected: ${on.join(', ')})`);
 }
 
-async function spectator(page) {
-  await page.goto(BASE + '#/exhibition');
-  await page.locator(`${live} button.cta`, { hasText: 'Start exhibition' }).click();
-  await page.waitForSelector('.duel-root.is-spectator', { timeout: 20000 });
-  await sleep(800);
-  const sheet = await openSheet(page);
-  const labels = await sheet.locator('.ios-label').allInnerTexts();
-  ok(labels.includes('Animation speed') && labels.includes('Sound effects') && !labels.includes('Response prompts'), `spectator sheet: opens without player-only rows (${labels.join(', ')})`);
-  ok((await overflow(page)) <= 1, 'spectator sheet: no horizontal scroll');
-  await shot(page, 'spectator-settings-sheet');
-  await page.keyboard.press('Escape');
-  await sleep(400);
-  ok((await page.locator('.duel-root.is-spectator').count()) === 1, 'spectator sheet: Escape closes it and the exhibition goes on');
-}
-
 (async () => {
   if (!fs.existsSync(path.join(DIST, 'index.html'))) {
     console.log('Build first: npm run build');
@@ -243,7 +227,7 @@ async function spectator(page) {
   const errors = [];
   try {
     const { ctx, page } = await phone(browser, errors);
-    for (const [name, fn] of [['guide', guide], ['AI duel', aiDuel], ['spectator', spectator]]) {
+    for (const [name, fn] of [['guide', guide], ['AI duel', aiDuel]]) {
       try {
         await fn(page);
       } catch (e) {

@@ -653,6 +653,9 @@ a,
   padding-top: 12px;
   padding-bottom: 12px;
 }
+/* a stacked row puts its control under the label (never squeezed beside it) */
+.ios-row--stack .ios-row-text,
+.ios-row--stack .ios-ctl { flex-basis: 100%; }
 .ios-row-text {
   flex: 1;
   min-width: 0;

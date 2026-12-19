@@ -28,7 +28,7 @@ export function animationSpeedRow() {
 export function responsePromptsRow() {
   return iosRow(
     'Response prompts',
-    'Auto asks when you have a card worth using. Fewer asks only when the opponent acts or your card triggers. Always stops at every chance.',
+    'Fewer stops only for the opponent’s plays and your triggers.',
     segmented<'smart' | 'always' | 'fewer'>(
       [
         { value: 'fewer', label: 'Fewer' },

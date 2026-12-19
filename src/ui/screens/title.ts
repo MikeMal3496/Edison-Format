@@ -1,21 +1,25 @@
-// Play tab (route `title`, also `play`): Home. One clear way into a duel (your last deck against a random deck,
-// one tap), a duel left in the middle, playing friends, and the banlist, guide and your table at the bottom.
+// Play tab (route `title`, also `play`): Home. Built around the next duel: one panel shows your deck against a
+// random meta deck with the Duel button (Enter starts it on a keyboard), a row of meta decks to play as in one
+// click, and playing friends, the banlist, the guide and your table below.
 import { LAB } from '../../lab/flag';
 import { findCard } from '../../cards';
 import { FORBIDDEN, LIMITED, SEMI_LIMITED } from '../../cards/banlist';
 import { getSettings, loadJSON } from '../settings';
 import { cardArtBackground } from '../cards/images';
 import { renderCard } from './ext';
-import { artInto, signatureCard } from './components';
+import { artInto, deckEvent, signatureCard } from './components';
 import { h, icon } from './dom';
 import { go, type Screen } from './nav';
 import { friendsLocalsLive } from './friendLocals';
-import { getProfile } from './store';
+import { allDeckInfos, getProfile, type DeckInfo } from './store';
 import { loadActiveDuel } from '../duel/resume';
 import { resumeDuelCard } from './resumeCard';
 import { browserBanner } from './report';
 import { lastDeck, quickDuel } from './duelSetup';
 import './playHome.css';
+
+type IconName = Parameters<typeof icon>[0];
+const cap = (s: string) => s[0].toUpperCase() + s.slice(1);
 
 export function titleScreen(): Screen {
   const g = getProfile().games;
@@ -25,100 +29,170 @@ export function titleScreen(): Screen {
   const ace = findCard(aceName) ?? findCard('Dark Armed Dragon');
   const saved = loadJSON<{ persona?: { difficulty?: string }; bestOf?: number }>('edison.duelSetup.v1', {});
   const difficulty = saved.persona?.difficulty ?? getSettings().defaultDifficulty;
+  let starting = false;
+  const start = (key?: string) => {
+    if (starting) return;
+    starting = true;
+    void quickDuel(key).finally(() => (starting = false));
+  };
 
-  // ---- hero: the title and the Duel button beside the ace of your deck, its artwork glowing behind
-  const glow = h('div', { class: 'hm-glow', 'aria-hidden': 'true' });
+  // ---- top bar
+  // the logo: Krebons' artwork (a small art crop), falling back to the gradient tile if it cannot load
+  const logo = h('span', { class: 'hm-logo', 'aria-hidden': 'true' });
+  const krebons = cardArtBackground('Krebons');
+  if (krebons) logo.style.backgroundImage = krebons;
+  const top = h(
+    'header',
+    { class: 'hm-top' },
+    h('div', { class: 'hm-brand' }, logo, h('b', null, LAB ? 'Edison Lab' : 'Edison')),
+    h(
+      'button',
+      { type: 'button', class: 'hm-pill', 'data-test': 'home-banlist', onclick: () => go('rules', { tab: 'banlist' }) },
+      h('span', { class: 'hm-dot', 'aria-hidden': 'true' }),
+      'March 2010 list',
+    ),
+    h('span', { class: 'hm-spacer' }),
+    gp ? h('span', { class: 'hm-record', title: 'Your record, all time' }, h('b', null, `${g.w}–${g.l}${g.d ? `–${g.d}` : ''}`), ' W–L') : null,
+    h('button', { type: 'button', class: 'hm-icon-btn', 'aria-label': 'Settings', 'data-test': 'home-settings', onclick: () => go('settings') }, icon('gear')),
+  );
+
+  // ---- the next duel: your deck against a random meta deck
+  const art = h('div', { class: 'hm-next-art', 'aria-hidden': 'true' });
   const bg = cardArtBackground(aceName);
-  if (bg) glow.style.backgroundImage = bg;
-
-  const duel = loadActiveDuel();
-  const hero = h(
+  if (bg) art.style.backgroundImage = bg;
+  const chips = [deck ? 'vs a random meta deck' : 'Random deck vs random deck', `${cap(difficulty)} AI`, saved.bestOf === 3 ? 'Best of 3' : 'Single game'];
+  const next = h(
     'section',
-    { class: 'hm-hero' },
+    { class: 'hm-next', 'aria-label': 'Next duel' },
+    art,
+    h('div', { class: 'hm-next-shade', 'aria-hidden': 'true' }),
     h(
       'div',
-      { class: 'hm-copy' },
-      h('div', { class: 'hm-eyebrow' }, LAB ? 'Edison Lab' : 'Edison Format · April 2010'),
-      h('h1', { class: 'hm-title' }, 'Edison'),
-      h('p', { class: 'hm-sub' }, 'Duel the decks that defined SJC Edison, under the March 2010 list.'),
-      duel ? resumeDuelCard(duel, { showMode: true, cls: 'hm-resume' }) : null,
+      { class: 'hm-next-body' },
+      h('span', { class: 'hm-eyebrow' }, 'Next duel'),
+      h('h1', { class: 'hm-deck' }, deck ? deck.name : 'Jump in'),
+      h('div', { class: 'hm-chips' }, ...chips.map((c) => h('span', { class: 'hm-chip' }, c))),
       h(
         'div',
         { class: 'hm-actions' },
-        h('button', { type: 'button', class: 'hm-cta', 'data-test': 'home-duel', onclick: () => void quickDuel() }, icon('swords'), h('span', null, 'Duel')),
-        h('button', { type: 'button', class: 'hm-ghost', 'data-test': 'home-choose', onclick: () => go('duel') }, 'Choose decks'),
+        h(
+          'button',
+          { type: 'button', class: 'hm-cta', 'data-test': 'home-duel', onclick: () => start() },
+          icon('swords'),
+          h('span', null, 'Duel'),
+          h('kbd', { class: 'hm-kbd', 'aria-hidden': 'true' }, '↵'),
+        ),
+        h('button', { type: 'button', class: 'hm-ghost', 'data-test': 'home-choose', onclick: () => go('duel') }, deck ? 'Change decks' : 'Choose decks'),
       ),
-      h(
-        'p',
-        { class: 'hm-match' },
-        deck
-          ? [h('b', null, deck.name), ` vs a random meta deck · ${difficulty[0].toUpperCase()}${difficulty.slice(1)} AI${saved.bestOf === 3 ? ' · Bo3' : ''}`]
-          : ['A random meta deck vs a random meta deck · ', `${difficulty[0].toUpperCase()}${difficulty.slice(1)} AI`],
-      ),
-      gp ? h('p', { class: 'hm-record' }, `${g.w}–${g.l}${g.d ? `–${g.d}` : ''} all time`) : null,
     ),
     ace
       ? h(
           'div',
-          { class: 'hm-stage' },
-          h('button', { type: 'button', class: 'hm-ace', 'aria-label': `${deck?.name ?? 'Choose a deck'}: choose decks`, onclick: () => go('duel') }, renderCard(ace, { size: 'lg' })),
+          { class: 'hm-vs', 'aria-hidden': 'true' },
+          h('div', { class: 'hm-vs-me' }, renderCard(ace, { size: 'lg' })),
+          h('span', { class: 'hm-vs-badge' }, 'VS'),
+          h('div', { class: 'hm-vs-them' }, h('span', null, '?')),
         )
       : null,
   );
 
-  // ---- with friends
-  const fl = friendsLocalsLive();
-  const flLive = !!fl && fl.phase !== 'done';
-  const friends = h(
+  // ---- play as: the meta decks, one click into a duel with that deck
+  const meta = allDeckInfos()
+    .filter((d) => d.ref.kind === 'premade' && !deckEvent(d) && d.tier <= 2)
+    .sort((a, b) => a.tier - b.tier || a.name.localeCompare(b.name));
+  const playAs = h(
     'section',
     { class: 'hm-section' },
-    h('h2', { class: 'hm-h' }, 'With friends'),
+    h('div', { class: 'hm-head' }, h('h2', null, 'Play as'), h('button', { type: 'button', class: 'hm-more', onclick: () => go('duel') }, 'All decks', icon('chevron'))),
+    h('div', { class: 'hm-decks' }, ...meta.map((d) => deckButton(d, () => start(d.key)))),
+  );
+
+  // ---- with friends, and the rest
+  const fl = friendsLocalsLive();
+  const flLive = !!fl && fl.phase !== 'done';
+  const row = (ic: IconName, label: string, sub: string, onclick: () => void, opts: { test?: string; badge?: string } = {}) =>
     h(
-      'div',
-      { class: 'hm-grid' },
-      modeTile('friend', 'Play a friend', 'Online, with a room code', 'Elemental HERO Stratos'),
-      modeTile(
-        'friend-locals',
-        'Friends Locals',
-        flLive ? `In progress · ${fl!.phase === 'lobby' ? 'lobby' : fl!.phase === 'swiss' ? `round ${fl!.rounds.length} of ${fl!.swissRounds}` : 'top cut'}` : 'A Swiss tournament for 3–8 friends',
-        'Black Rose Dragon',
-        flLive ? 'Live' : undefined,
+      'button',
+      { type: 'button', class: 'hm-row', 'data-test': opts.test, onclick },
+      h('span', { class: 'hm-row-icon' }, icon(ic)),
+      h('span', { class: 'hm-row-text' }, h('b', null, label), h('small', null, sub)),
+      opts.badge ? h('span', { class: 'hm-live' }, opts.badge) : null,
+      icon('chevron'),
+    );
+  const lower = h(
+    'div',
+    { class: 'hm-cols' },
+    h(
+      'section',
+      { class: 'hm-section' },
+      h('div', { class: 'hm-head' }, h('h2', null, 'With friends')),
+      h(
+        'div',
+        { class: 'hm-list' },
+        row('user', 'Play a friend', 'Online, with a room code', () => go('friend')),
+        row(
+          'bracket',
+          'Friends Locals',
+          flLive ? `In progress · ${fl!.phase === 'lobby' ? 'lobby' : fl!.phase === 'swiss' ? `round ${fl!.rounds.length} of ${fl!.swissRounds}` : 'top cut'}` : 'A Swiss tournament for 3–8 friends',
+          () => go('friend-locals'),
+          { badge: flLive ? 'Live' : undefined },
+        ),
+      ),
+    ),
+    h(
+      'section',
+      { class: 'hm-section' },
+      h('div', { class: 'hm-head' }, h('h2', null, 'The format')),
+      h(
+        'div',
+        { class: 'hm-list' },
+        row('warn', 'Banlist', `March 2010 · ${FORBIDDEN.length} forbidden · ${LIMITED.length} limited · ${SEMI_LIMITED.length} semi`, () => go('rules', { tab: 'banlist' })),
+        row('info', 'Guide', 'How the app works', () => go('guide'), { test: 'home-guide' }),
+        row('palette', 'Your table', 'Mat, sleeves and name', () => go('customize')),
       ),
     ),
   );
 
-  // ---- the banlist, the guide and your table
-  const link = (label: string, sub: string, ic: Parameters<typeof icon>[0], onclick: () => void, test?: string) =>
-    h('button', { type: 'button', class: 'hm-link', 'data-test': test, onclick }, icon(ic), h('span', null, h('b', null, label), h('small', null, sub)));
-  const links = h(
-    'section',
-    { class: 'hm-links' },
-    link('Banlist', `March 2010 · ${FORBIDDEN.length} / ${LIMITED.length} / ${SEMI_LIMITED.length}`, 'warn', () => go('rules', { tab: 'banlist' }), 'home-banlist'),
-    link('Guide', 'How the app works', 'info', () => go('guide'), 'home-guide'),
-    link('Your table', 'Mat, sleeves, name', 'cards', () => go('customize')),
-  );
-
+  const duel = loadActiveDuel();
   const el = h(
     'div',
     { class: 'hm', tabindex: '-1' },
-    glow,
-    h('button', { type: 'button', class: 'hm-gear', 'aria-label': 'Settings', 'data-test': 'home-settings', onclick: () => go('settings') }, icon('gear')),
-    h('div', { class: 'hm-wrap' }, hero, browserBanner(), friends, links, h('p', { class: 'hm-foot' }, 'Fan-made, non-commercial simulator. Not affiliated with the card game’s publisher.')),
+    h(
+      'div',
+      { class: 'hm-wrap' },
+      top,
+      browserBanner(),
+      duel ? resumeDuelCard(duel, { showMode: true, cls: 'hm-resume' }) : null,
+      next,
+      playAs,
+      lower,
+      h('p', { class: 'hm-foot' }, 'Fan-made, non-commercial simulator. Not affiliated with the card game’s publisher.'),
+    ),
   );
-  return { el };
+
+  // Enter starts the duel (a keyboard on a laptop), unless something else has focus
+  const onKey = (e: KeyboardEvent) => {
+    if (e.key !== 'Enter' || e.repeat || e.metaKey || e.ctrlKey || e.altKey) return;
+    const a = document.activeElement;
+    if (a && a !== document.body && a !== el && a.closest('button, a, input, textarea, select, [contenteditable]')) return;
+    if (document.querySelector('.modal-backdrop, .dlg-layer.is-open')) return;
+    e.preventDefault();
+    start();
+  };
+  document.addEventListener('keydown', onKey);
+  return { el, dispose: () => document.removeEventListener('keydown', onKey) };
 }
 
-/** Card-art tile. */
-export function modeTile(route: string, label: string, sub: string, art: string, badge?: string, params?: Record<string, string>) {
-  const bg = h('div', { class: 'home-tile-art' });
-  artInto(bg, art);
+function deckButton(d: DeckInfo, onclick: () => void) {
+  const art = h('span', { class: 'hm-deck-art', 'aria-hidden': 'true' });
+  artInto(art, signatureCard(d));
   return h(
     'button',
-    { type: 'button', class: 'home-tile', onclick: () => go(route, params) },
-    bg,
-    h('div', { class: 'home-tile-shade' }),
-    badge ? h('span', { class: 'home-badge' }, badge) : null,
-    h('span', { class: 'home-tile-text' }, h('b', null, label), h('span', null, sub)),
+    { type: 'button', class: 'hm-deck-btn', style: { '--deck': d.color }, 'aria-label': `Duel as ${d.name}`, onclick },
+    art,
+    h('span', { class: 'hm-deck-tier' }, `Tier ${d.tier}`),
+    h('span', { class: 'hm-deck-play', 'aria-hidden': 'true' }, icon('play')),
+    h('span', { class: 'hm-deck-text' }, h('b', null, d.name), h('small', null, d.archetype)),
   );
 }
 

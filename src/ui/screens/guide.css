@@ -217,6 +217,8 @@
 }
 .rules-screen .rn-card--guide {
   margin-top: 16px;
+  /* the last row of the page: keep it clear of the phone tab bar */
+  margin-bottom: calc(var(--tabbar-h, 0px) + 16px);
 }
 
 /* in-duel Settings sheet (duel flag button → Settings) */

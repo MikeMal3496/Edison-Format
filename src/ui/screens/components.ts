@@ -133,6 +133,7 @@ const SIGNATURE: Record<string, string> = {
   'x-sabers': 'XX-Saber Hyunlei',
   'gladiator-beasts': 'Gladiator Beast Gyzarus',
   'frog-monarchs': 'Caius the Shadow Monarch',
+  'diva-hero': 'Deep Sea Diva',
   'tele-dad': 'Dark Armed Dragon',
   'hero-beat': 'Elemental Hero Absolute Zero',
 };
